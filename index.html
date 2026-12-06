@@ -185,7 +185,7 @@ const mk=()=>({rv:{},dx:{},op:{},days:[],stk:{},inv:[],ops:[],sal:[],pur:[],dep:
 const mo=(b,y,m)=>{const k=`${b}|${y}|${m}`,M=S.mo[k]||(S.mo[k]=mk());if(!M.pur)M.pur=[];if(M.wb===undefined)M.wb=0;if(M.wk===undefined)M.wk=0;if(!M.xo)M.xo=[];if(!M.rv)M.rv={};if(!M.dx)M.dx={};if(!M.op)M.op={};return M};
 function seed(){
  const items=[['بن برازيلي','كجم',180,'bean',12],['بن كولومبي','كجم',210,'bean',10],['حليب','لتر',6.5,'wh',150],['سكر','كجم',5,'wh',40],['أكواب ورقية','حبة',.35,'wh',3000],['عجينة كرواسون','كجم',28,'kit',60],['شوكولاتة طبخ','كجم',55,'kit',20]].map(([n,u,p,t,q],i)=>({id:'i'+i,n,u,p,t,q}));
- S={company:'تويستينو',cur:'ر.س',branches:['فرع 1','فرع 2'],bi:{},mo:{}};S.branches.forEach(b=>{S.bi[b]=items.map(({q,...r})=>({...r}))});
+ S={company:'تويستينو',cur:'ر.س',branches:['فرع 1'],bi:{},mo:{}};S.branches.forEach(b=>{S.bi[b]=items.map(({q,...r})=>({...r}))});
  S.branches.forEach((b,bi)=>{const sc=[1,.75][bi],r=rng(11+bi*7);
   [8,9].forEach(m=>{const M=mo(b,2026,m);
    for(let d=1;d<=28;d+=3){const rv=(a,z)=>Math.round((a+r()*(z-a))*sc),kt=rv(1500,3000),jz=rv(800,2000),hs=rv(1000,2500),nj=rv(400,1200),net=rv(8000,14000),cash=rv(3000,6000),disc=rv(100,300);

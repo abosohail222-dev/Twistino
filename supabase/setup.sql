@@ -290,7 +290,7 @@ insert into public.settings (key, value) values
   ('currency', to_jsonb('ر.س'::text))
 on conflict (key) do nothing;
 
-insert into public.branches (name, sort) values ('فرع 1', 1), ('فرع 2', 2) on conflict (name) do nothing;
+insert into public.branches (name, sort) values ('فرع 1', 1) on conflict (name) do nothing;
 
 -- ---------- بعد ما تعمل حساب الأدمن من Authentication → Users ----------
 -- شيل علامتي -- من أول السطر اللي تحت وحط إيميلك، وشغّله لوحده:
