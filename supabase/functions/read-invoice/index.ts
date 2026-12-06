@@ -1,6 +1,5 @@
-// قراءة الفواتير بواسطة Claude من السيرفر: المفتاح محفوظ هنا كسرّ ولا يصل للمتصفح.
-// مسموح للمدير ومسؤولي الفروع فقط. التعليمات (prompts) ثابتة هنا، فلا يمكن استخدام الدالة لأي غرض آخر.
-// تحديث: فواتير المصروفات بترجع "category" (food أو petty) علشان الداشبورد يصنّفها تلقائياً.
+// قراءة الفواتير وتقارير الموازنة بواسطة Google Gemini (مجاني) من السيرفر: المفتاح محفوظ هنا كسرّ باسم GEMINI_API_KEY ولا يصل للمتصفح.
+// مسموح للمدير ومسؤولي الفروع بس. التعليمات (prompts) ثابتة هنا، فلا يمكن استخدام الدالة لأي غرض آخر.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const cors = {
@@ -15,47 +14,80 @@ const MULTI = `مهم: قد يحتوي الملف على عدة فواتير م�
 const PROMPT: Record<string, string> = {
   exp: `أنت تقرأ فواتير مصروفات (عربية أو إنجليزية، ضريبة القيمة المضافة غالباً 15%).\n${MULTI}\nالشكل المطلوب (القيم للتوضيح فقط):\n{"invoices":[{"date":"2026-10-12","invoice_no":"INV-1001","supplier":"اسم البائع","total_incl_tax":1150.00,"total_tax":150.00,"total_excl_tax":1000.00,"category":"food","complete":true}]}\nحيث total_incl_tax هو الإجمالي النهائي المستحق شاملاً الضريبة.\nوحيث category تصنيف الفاتورة من بنودها الداخلية: "food" إن كانت بنودها مواد غذائية أو مشروبات أو خامات تُستعمل في تحضير الأطعمة والمشروبات (بن، حليب، خضار، لحوم، مخبوزات، عصائر، سكر، إلخ)، و"petty" لأي شيء آخر (صيانة، مطبوعات، تنظيف، أدوات، أكواب وتغليف، مواصلات، خدمات، إلخ). إن اختلطت البنود فاختر الغالب من حيث القيمة.\n${RULES}`,
   pur: `أنت تقرأ فواتير مشتريات لكافيه (عربية أو إنجليزية، ضريبة القيمة المضافة غالباً 15%). استخرج كل بنود كل فاتورة كما هي دون دمج أو إضافة، وتجاهل صفوف المجاميع والخصم العام.\n${MULTI}\nالشكل المطلوب (القيم للتوضيح فقط):\n{"invoices":[{"date":"2026-10-12","invoice_no":"INV-1001","supplier":"اسم المورد","total_incl_tax":3220.00,"total_tax":420.00,"total_excl_tax":2800.00,"complete":true,"lines":[{"name":"بن برازيلي","qty":10,"unit":"كجم","net":1800.00,"tax":null,"total":null}]}]}\nحيث net مبلغ البند قبل الضريبة، وtax ضريبة البند إن ظهرت، وtotal إجمالي البند شاملاً الضريبة إن ظهر، وإلا null.\n${RULES}`,
+  bud: `أنت تقرأ تقرير موازنة (تسوية مبيعات الشبكة) لفرع كافيه (عربي أو إنجليزي). استخرج لكل يوم ظاهر في الملف تاريخه وإجمالي مبلغ الموازنة النهائي لذلك اليوم.\nالشكل المطلوب (القيم للتوضيح فقط):\n{"days":[{"date":"2026-10-12","amount":20000.50}],"label":"اسم الرقم الذي اخترته كما يظهر في الملف"}\nإن كان الملف ليوم واحد فأعد عنصراً واحداً. إن وُجدت عدة أرقام فاختر الإجمالي النهائي للموازنة وليس الأرقام الجزئية.\n${RULES}`,
 };
-const MODEL = 'claude-sonnet-5-5';
+const MODELS = [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter(Boolean) as string[])];
 const MAX_B64 = 9_000_000; // حوالي 6.5 ميجابايت للملف الأصلي
+const DEADLINE_MS = 130_000; // حد Supabase 150 ثانية
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
     const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const key = Deno.env.get('ANTHROPIC_API_KEY');
-    if (!key) return json({ error: 'لم يُضبط مفتاح ANTHROPIC_API_KEY في أسرار الدالة' }, 500);
+    const key = Deno.env.get('GEMINI_API_KEY');
+    if (!key) return json({ error: 'مفتاح Gemini مش متسجل على السيرفر (GEMINI_API_KEY).' }, 500);
 
     const caller = createClient(url, anon, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
     const { data: u } = await caller.auth.getUser();
     if (!u?.user) return json({ error: 'غير مصرّح' }, 401);
     const { data: role } = await caller.rpc('my_role');
-    if (!['admin', 'manager'].includes(role as string)) return json({ error: 'غير مسموح لك بقراءة الفواتير' }, 403);
+    const allowed = ['admin', 'manager'].includes(role as string);
+    if (!allowed) return json({ error: 'غير مسموح لك بقراءة الفواتير' }, 403);
 
     const { kind, mime, data } = await req.json();
     if (!PROMPT[kind]) return json({ error: 'نوع غير معروف' }, 400);
-    if (typeof data !== 'string' || data.length > MAX_B64) return json({ error: 'الملف كبير جداً (الحد حوالي 6 ميجابايت)' }, 413);
+    if (typeof data !== 'string' || !data) return json({ error: 'الملف فاضي' }, 400);
+    if (data.length > MAX_B64) return json({ error: 'الملف كبير جداً (الحد حوالي 6 ميجابايت)' }, 413);
+    if (!/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/.test(String(mime))) return json({ error: 'نوع الملف مش مدعوم. ارفع صورة أو PDF.' }, 400);
 
-    const isPdf = mime === 'application/pdf';
-    const okImg = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!isPdf && !okImg.includes(mime)) return json({ error: 'نوع الملف غير مدعوم' }, 400);
-    const part = isPdf
-      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } }
-      : { type: 'image', source: { type: 'base64', media_type: mime, data } };
-
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({
-        model: MODEL, max_tokens: 16000,
-        messages: [{ role: 'user', content: [part, { type: 'text', text: PROMPT[kind] }] }],
-      }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return json({ error: j?.error?.message ?? r.statusText, status: r.status }, 502);
-    const text = (j.content ?? []).map((c: { text?: string }) => c.text ?? '').join('');
-    return json({ text });
+    const body = {
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }, { text: PROMPT[kind] }] }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json' } as Record<string, unknown>,
+    };
+    const t0 = Date.now();
+    const seen: string[] = [];
+    let busy = false, quota = false;
+    for (const model of MODELS) {
+      const gc = { ...body.generationConfig } as Record<string, unknown>;
+      if (model.startsWith('gemini-2.5')) gc.thinkingConfig = { thinkingBudget: 0 };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const left = DEADLINE_MS - (Date.now() - t0);
+        if (left < 12_000) break;
+        const ac = new AbortController();
+        const tm = setTimeout(() => ac.abort(), Math.min(45_000, left));
+        let st = 0, t = '';
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({ ...body, generationConfig: gc }),
+            signal: ac.signal,
+          });
+          st = r.status; t = await r.text();
+        } catch (e) {
+          if ((e as Error).name !== 'AbortError') throw e;
+          st = -1;
+        } finally { clearTimeout(tm); }
+        seen.push(`${model}:${st === -1 ? 'timeout' : st}`);
+        if (st >= 200 && st < 300) {
+          let j: any = {};
+          try { j = JSON.parse(t); } catch { /* */ }
+          const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p?.text ?? '').join('').trim();
+          if (text) return json({ text, model });
+          break;
+        }
+        if (st === 401 || st === 403) return json({ error: 'مفتاح Gemini مش شغال (' + st + '). اعمل مفتاح جديد من Google AI Studio.' }, 502);
+        if (st === 429) { quota = true; break; }
+        if (st === 503 || st === 500 || st === 504 || st === -1) { busy = true; if (attempt === 0) { await sleep(2000); continue; } break; }
+        break;
+      }
+    }
+    console.log('read-invoice attempts', seen.join(' | '));
+    if (busy) return json({ error: 'خدمة Gemini عليها ضغط دلوقتي. جرّب تاني بعد دقايق.' }, 503);
+    if (quota) return json({ error: 'الحد المجاني لقراءة الفواتير خلص مؤقتاً. جرّب بعد شوية أو بكرة، أو اكتب الفاتورة يدوي.' }, 429);
+    return json({ error: 'تعذّرت قراءة الفاتورة (' + seen.join('، ') + ').' }, 502);
   } catch (e) {
     return json({ error: String((e as Error).message ?? e) }, 500);
   }
