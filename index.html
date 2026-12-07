@@ -727,7 +727,7 @@ async function aiRead(file,kind,src){
 }
 const D=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:'';
 function head(raw){
- const tax=num(raw.total_tax);let total=num(raw.total_incl_tax);if(!total&&has(raw.total_excl_tax))total=num(raw.total_excl_tax)+tax;
+ let tax=num(raw.total_tax);let total=num(raw.total_incl_tax);if(!tax&&total&&has(raw.total_excl_tax)&&num(raw.total_excl_tax)>0&&num(raw.total_excl_tax)<total)tax=total-num(raw.total_excl_tax);if(!total&&has(raw.total_excl_tax))total=num(raw.total_excl_tax)+tax;
  return{no:String(raw.invoice_no||'').trim(),d:D(raw.date),sup:String(raw.supplier||'').trim(),total:+total.toFixed(2),tax:+tax.toFixed(2)};
 }
 function reconcile(raw){

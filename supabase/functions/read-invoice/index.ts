@@ -9,14 +9,14 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const RULES = `أعد كائن JSON صالحاً واحداً فقط بلا أي شرح أو علامات markdown. حوّل كل الأرقام (حتى الهندية ٠١٢٣) إلى أرقام غربية. لا تخمّن: إن لم يظهر رقم ضع null. التاريخ بصيغة YYYY-MM-DD.`;
+const RULES = `أعد كائن JSON صالحاً واحداً فقط بلا أي شرح أو علامات markdown. حوّل كل الأرقام (حتى الهندية ٠١٢٣) إلى أرقام غربية. لا تخمّن: إن لم يظهر رقم ضع null. التاريخ بصيغة YYYY-MM-DD (الفواتير السعودية غالباً تكتبه يوم/شهر/سنة، فحوّله؛ وإن كان هجرياً فحوّله لميلادي). رقم الفاتورة يظهر عادةً بجانب "رقم الفاتورة" أو "Invoice No" أو "فاتورة رقم". الضريبة هي مبلغ "ضريبة القيمة المضافة" أو "VAT" (وليست النسبة 15%).`;
 const MULTI = `مهم: قد يحتوي الملف على عدة فواتير منفصلة (حتى في صفحة واحدة، أو فواتير متتالية من نفس المورد). أعد عنصراً مستقلاً لكل فاتورة بحسب رقمها، ولا تدمج فاتورتين، ولا تكتفِ بالأولى، ولا تكرر الفاتورة نفسها. الفاتورة الممتدة على عدة صفحات عنصر واحد. ضع "complete":false إن لم تظهر بداية الفاتورة أو إجمالياتها النهائية ضمن الصفحات المرسلة، وإلا true.`;
 const PROMPT: Record<string, string> = {
   exp: `أنت تقرأ فواتير مصروفات (عربية أو إنجليزية، ضريبة القيمة المضافة غالباً 15%).\n${MULTI}\nالشكل المطلوب (القيم للتوضيح فقط):\n{"invoices":[{"date":"2026-10-12","invoice_no":"INV-1001","supplier":"اسم البائع","total_incl_tax":1150.00,"total_tax":150.00,"total_excl_tax":1000.00,"category":"food","complete":true}]}\nحيث total_incl_tax هو الإجمالي النهائي المستحق شاملاً الضريبة.\nوحيث category تصنيف الفاتورة من بنودها الداخلية: "food" إن كانت بنودها مواد غذائية أو مشروبات أو خامات تُستعمل في تحضير الأطعمة والمشروبات (بن، حليب، خضار، لحوم، مخبوزات، عصائر، سكر، إلخ)، و"petty" لأي شيء آخر (صيانة، مطبوعات، تنظيف، أدوات، أكواب وتغليف، مواصلات، خدمات، إلخ). إن اختلطت البنود فاختر الغالب من حيث القيمة.\n${RULES}`,
   pur: `أنت تقرأ فواتير مشتريات لكافيه (عربية أو إنجليزية، ضريبة القيمة المضافة غالباً 15%). استخرج كل بنود كل فاتورة كما هي دون دمج أو إضافة، وتجاهل صفوف المجاميع والخصم العام.\n${MULTI}\nالشكل المطلوب (القيم للتوضيح فقط):\n{"invoices":[{"date":"2026-10-12","invoice_no":"INV-1001","supplier":"اسم المورد","total_incl_tax":3220.00,"total_tax":420.00,"total_excl_tax":2800.00,"complete":true,"lines":[{"name":"بن برازيلي","qty":10,"unit":"كجم","net":1800.00,"tax":null,"total":null}]}]}\nحيث net مبلغ البند قبل الضريبة، وtax ضريبة البند إن ظهرت، وtotal إجمالي البند شاملاً الضريبة إن ظهر، وإلا null.\n${RULES}`,
   bud: `أنت تقرأ تقرير موازنة (تسوية مبيعات الشبكة) لفرع كافيه (عربي أو إنجليزي). استخرج لكل يوم ظاهر في الملف تاريخه وإجمالي مبلغ الموازنة النهائي لذلك اليوم.\nالشكل المطلوب (القيم للتوضيح فقط):\n{"days":[{"date":"2026-10-12","amount":20000.50}],"label":"اسم الرقم الذي اخترته كما يظهر في الملف"}\nإن كان الملف ليوم واحد فأعد عنصراً واحداً. إن وُجدت عدة أرقام فاختر الإجمالي النهائي للموازنة وليس الأرقام الجزئية.\n${RULES}`,
 };
-const MODELS = [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter(Boolean) as string[])];
+const MODELS = [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean) as string[])];
 const MAX_B64 = 9_000_000; // حوالي 6.5 ميجابايت للملف الأصلي
 const DEADLINE_MS = 90_000; // حد Supabase 150 ثانية (شاملاً وقت الرفع من الجوال)، فبنسيب هامش كبير
 const ATTEMPT_MS = 25_000; // مهلة كل محاولة
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
     for (const model of MODELS) {
       const gc = { ...body.generationConfig } as Record<string, unknown>;
       // التفكير بيبطّأ القراءة جداً: نقفله في 2.5، ونخليه أقل مستوى في الموديلات الأحدث (gemini-flash-latest وغيره)
-      gc.thinkingConfig = model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: 'low' };
+      gc.thinkingConfig = model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' };
       for (let attempt = 0; attempt < 2; attempt++) {
         const left = DEADLINE_MS - (Date.now() - t0);
         if (left < 12_000) break;
