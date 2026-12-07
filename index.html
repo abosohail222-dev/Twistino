@@ -87,6 +87,7 @@ h2{margin:0 0 8px;font-size:1.3rem}h3{margin:0 0 10px;font-size:1.05rem}
 .fm label.pick{flex-direction:row;font-size:1rem}
 td .ico{display:inline-block;background:none;border:0;padding:0 3px;margin:0;font-size:16px;cursor:pointer;line-height:1;min-width:0;box-shadow:none}
 details.ierr{display:inline-block;margin:0 4px;font-size:12px;color:#c92a2a;font-weight:700}details.ierr summary{cursor:pointer;list-style:none}details.ierr small{display:block;font-weight:400;max-width:260px;white-space:normal}
+#cropov{position:fixed;inset:0;z-index:1000;background:#111;display:flex;flex-direction:column}#cropov .cwrap{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0}#cropov canvas{touch-action:none}#cropov .cbar{display:flex;gap:8px;justify-content:center;align-items:center;padding:10px;color:#fff;flex-wrap:wrap}#cropov small{color:#ddd}
 #updbar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:999;background:#fff3bf;border:1px solid #f08c00;border-radius:10px;padding:6px 12px;font-size:13px;box-shadow:0 2px 8px #0002}
 pre.alert,.alert{background:#ffe3e3;border:2px solid #c92a2a;color:#7a1010;border-radius:12px;padding:8px 12px;font-weight:700;margin:8px 0;font-family:inherit}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -802,9 +803,82 @@ function scanPanel(M){
  if(!SCAN||SCAN.M!==M)return'';const v=M.inv[SCAN.i]||{};
  return`<div class="card scanp wr"><b>📷 تصوير فاتورة${v.sup?' — '+esc(v.sup):''}:</b> ${SCAN.busy?'⏳ جارٍ تجهيز الصورة…':`${SCAN.pages.length} صفحة`} <label class="ck">➕ صوّر صفحة كمان<input type="file" accept="image/*" capture="environment" data-cam="${SCAN.i}" hidden></label> <button class="pick" data-act="scanDone"${SCAN.busy||!SCAN.pages.length?' disabled':''}>✔ خلّصت وارفع PDF</button> <button class="back" data-act="scanNo">إلغاء</button><div class="hint" style="flex-basis:100%;margin:0">كل صفحة بتصورها بتتضاف لنفس الفاتورة، ولما تدوس «خلّصت» الصفحات كلها بتتجمع في ملف PDF واحد وتتقري أوتوماتيك.</div></div>`;
 }
+/* ---------- قص الفاتورة المصوّرة زي السكانر: OpenCV بيلاقي حدود الورقة، والمستخدم يقدر يعدّل الأركان، وبعدين تتعدل وتتحسن ---------- */
+let CVP=null;
+function loadCV(){
+ if(CVP)return CVP;
+ CVP=new Promise((res,rej)=>{
+  const ready=c=>{if(c&&c.Mat)return res({cv:c});if(c&&typeof c.then==='function')return c.then(m=>{window.cv=m;res({cv:m})});if(c)c.onRuntimeInitialized=()=>res({cv:c});else rej(new Error('cv'))};
+  if(window.cv)return ready(window.cv);
+  const s=document.createElement('script');s.src='https://docs.opencv.org/4.10.0/opencv.js';s.async=true;
+  s.onload=()=>ready(window.cv);s.onerror=()=>{CVP=null;rej(new Error('تعذّر تحميل OpenCV'))};document.head.appendChild(s);
+ });
+ return CVP;
+}
+document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('label');if(l&&l.querySelector('input[capture]'))loadCV().catch(()=>{})},true);
+const orderPts=p=>{const s=[...p].sort((a,b)=>(a.x+a.y)-(b.x+b.y)),r=[s[1],s[2]].sort((a,b)=>(a.y-a.x)-(b.y-b.x));return[s[0],r[0],s[3],r[1]]};
+async function findQuad(img){
+ const{cv}=await Promise.race([loadCV(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),30000))]);
+ const k=Math.min(1,700/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const src=cv.imread(c),g=new cv.Mat(),e=new cv.Mat(),cs=new cv.MatVector(),h=new cv.Mat();let best=null,ba=0;
+ try{
+  cv.cvtColor(src,g,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(g,g,new cv.Size(5,5),0);cv.Canny(g,e,50,150);
+  const kr=cv.Mat.ones(3,3,cv.CV_8U);cv.dilate(e,e,kr);kr.delete();
+  cv.findContours(e,cs,h,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
+  for(let i=0;i<cs.size();i++){const ct=cs.get(i),a=cv.contourArea(ct);
+   if(a>ba&&a>c.width*c.height*.15){const ap=new cv.Mat();cv.approxPolyDP(ct,ap,.02*cv.arcLength(ct,true),true);
+    if(ap.rows===4&&cv.isContourConvex(ap)){ba=a;best=[];for(let j=0;j<4;j++)best.push({x:ap.data32S[j*2]/k,y:ap.data32S[j*2+1]/k})}ap.delete()}
+   ct.delete()}
+ }finally{src.delete();g.delete();e.delete();cs.delete();h.delete()}
+ return best&&orderPts(best);
+}
+function cropUI(img,qP){return new Promise(res=>{
+ const ov=document.createElement('div');ov.id='cropov';
+ ov.innerHTML='<div class="cbar"><b>✂️ حدود الفاتورة</b> <small class="cst">⏳ بحدد حدود الورقة…</small></div><div class="cwrap"><canvas></canvas></div><div class="cbar"><button class="pick" data-c="ok">✔ تمام، اقرا</button><button class="back" data-c="raw">بدون قص</button><button class="back" data-c="no">إلغاء</button></div>';
+ document.body.appendChild(ov);
+ const cn=ov.querySelector('canvas'),wr=ov.querySelector('.cwrap'),st=ov.querySelector('.cst'),sc=Math.min((wr.clientWidth-24)/img.width,(wr.clientHeight-24)/img.height);
+ cn.width=Math.round(img.width*sc);cn.height=Math.round(img.height*sc);const g=cn.getContext('2d');
+ let P=[[.06,.06],[.94,.06],[.94,.94],[.06,.94]].map(([x,y])=>({x:x*cn.width,y:y*cn.height})),moved=false,drag=-1;
+ const draw=()=>{g.drawImage(img,0,0,cn.width,cn.height);g.strokeStyle='#f76707';g.lineWidth=3;g.beginPath();P.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();g.stroke();g.fillStyle='rgba(247,103,7,.85)';P.forEach(p=>{g.beginPath();g.arc(p.x,p.y,13,0,7);g.fill()})};
+ qP.then(q=>{if(q&&!moved){P=q.map(p=>({x:p.x*sc,y:p.y*sc}));st.textContent='اتحددت الحدود. اسحب أي ركن لو محتاج تعدّل.'}else if(!q)st.textContent='ماقدرتش ألاقي الحدود. اسحب الأركان على حدود الورقة.';draw()}).catch(()=>{st.textContent='اسحب الأركان على حدود الورقة.'});
+ const pos=e=>{const r=cn.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+ cn.onpointerdown=e=>{const m=pos(e);let bd=1e9;P.forEach((p,i)=>{const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;drag=i}});if(bd>60)drag=-1;else{moved=true;cn.setPointerCapture(e.pointerId)}};
+ cn.onpointermove=e=>{if(drag<0)return;const m=pos(e);P[drag]={x:Math.max(0,Math.min(cn.width,m.x)),y:Math.max(0,Math.min(cn.height,m.y))};draw()};
+ cn.onpointerup=cn.onpointercancel=()=>{drag=-1};
+ ov.onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;ov.remove();res(c==='ok'?orderPts(P.map(p=>({x:p.x/sc,y:p.y/sc}))):c)};
+ draw();
+})}
+function homog(a,b){
+ const A=[],B=[];for(let i=0;i<4;i++){const{x,y}=a[i],X=b[i].x,Y=b[i].y;A.push([x,y,1,0,0,0,-x*X,-y*X]);B.push(X);A.push([0,0,0,x,y,1,-x*Y,-y*Y]);B.push(Y)}
+ for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[B[c],B[p]]=[B[p],B[c]];
+  for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
+ return B.map((v,i)=>v/A[i][i]);
+}
+function warpScan(img,Q){
+ const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let W=Math.max(d(Q[0],Q[1]),d(Q[3],Q[2])),H=Math.max(d(Q[0],Q[3]),d(Q[1],Q[2]));
+ const k=Math.min(1,1700/Math.max(W,H));W=Math.max(50,Math.round(W*k));H=Math.max(50,Math.round(H*k));
+ const sw=img.width,sh=img.height,S=img.getContext('2d').getImageData(0,0,sw,sh).data;
+ const M=homog([{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}],Q);
+ const oc=document.createElement('canvas');oc.width=W;oc.height=H;const og=oc.getContext('2d'),O=og.createImageData(W,H),o=O.data,N=W*H,gr=new Uint8Array(N),hist=new Uint32Array(256);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=M[6]*x+M[7]*y+1,u=Math.round((M[0]*x+M[1]*y+M[2])/z),v=Math.round((M[3]*x+M[4]*y+M[5])/z);let gv=255;
+  if(u>=0&&v>=0&&u<sw&&v<sh){const s=(v*sw+u)*4;gv=(S[s]*.299+S[s+1]*.587+S[s+2]*.114)|0}gr[y*W+x]=gv;hist[gv]++}
+ let lo=0,hi=255,acc=0;for(;lo<254;lo++){acc+=hist[lo];if(acc>N*.01)break}acc=0;for(;hi>lo+1;hi--){acc+=hist[hi];if(acc>N*.3)break}
+ const rg=Math.max(1,hi-lo);
+ for(let i=0;i<N;i++){let t=(gr[i]-lo)/rg;t=t<0?0:t>1?1:t;const q=Math.round(255*Math.pow(t,1.4));o[i*4]=o[i*4+1]=o[i*4+2]=q;o[i*4+3]=255}
+ og.putImageData(O,0,0);return new Promise(r=>oc.toBlob(r,'image/jpeg',.85));
+}
+async function scanCrop(f){
+ const bm=await createImageBitmap(f),k=Math.min(1,2400/Math.max(bm.width,bm.height)),img=document.createElement('canvas');
+ img.width=Math.round(bm.width*k);img.height=Math.round(bm.height*k);img.getContext('2d').drawImage(bm,0,0,img.width,img.height);
+ const r=await cropUI(img,findQuad(img));
+ if(r==='no')return null;if(r==='raw')return f;
+ return await warpScan(img,r);
+}
 const CAMPG=new WeakMap();
 async function camOne(M,k,f,add){
- const v=M.inv[k];if(!v)return;v._busy=true;render();
+ const v=M.inv[k];if(!v)return;
+ try{const c=await scanCrop(f);if(c===null){if(!v.f&&!v.sup&&!num(v.tot)&&M.inv[k]===v){M.inv.splice(k,1);save()}return render()}f=c}catch(e){}
+ v._busy=true;render();
  let jpg;try{jpg=await camJpeg(f)}catch(e){delete v._busy;v._err='تعذّر تجهيز الصورة: '+((e&&e.message)||'');save();return render()}
  const pages=add&&CAMPG.get(v)?[...CAMPG.get(v),jpg]:[jpg];CAMPG.set(v,pages);
  const d=new Date(),nm=`فاتورة-${d.toISOString().slice(0,10)}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.pdf`;
@@ -1243,7 +1317,7 @@ setInterval(()=>{const e=document.getElementById('clk');if(e)e.textContent='🕒
 if(location.protocol.startsWith('http')){
  const pageSig=()=>fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t?t.length+':'+[...t].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,0):null).catch(()=>null);
  let baseSig=null,checking=false;
- const busyNow=()=>DIRTY||saving||SCAN||draft||document.querySelector('.prog,input:focus,textarea:focus,select:focus');
+ const busyNow=()=>document.getElementById('cropov')||DIRTY||saving||SCAN||draft||document.querySelector('.prog,input:focus,textarea:focus,select:focus');
  const checkUpd=async()=>{
   if(checking)return;checking=true;
   try{
