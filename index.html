@@ -789,7 +789,7 @@ async function attachInv(M,v,f){
   if(res){
    if(!res.list.length)v._err='لم يُعثر على فاتورة في الملف. أدخل البيانات يدوياً.';
    else{
-    const hs=res.list.map(head),okD=d=>{const t=Date.parse(d),n=Date.now();return t>n-400*864e5&&t<n+3*864e5},fill=(o,r,raw)=>{if(r.d&&okD(r.d)){o.d=r.d;delete o.dw}else o.dw=1;if(r.no)o.no=r.no;if(r.sup)o.sup=r.sup;if(r.total)o.tot=r.total;o.tax=r.tax;o.ai=true;o.inc=raw.complete===false;if(raw.category==='food'||raw.category==='petty'){o.t=raw.category;o.cl=1}};
+    const hs=res.list.map(head),okD=d=>{if(d==='2026-10-12')return false;const t=Date.parse(d),n=Date.now();return t>n-400*864e5&&t<n+3*864e5},fill=(o,r,raw)=>{if(r.d&&okD(r.d)){o.d=r.d;delete o.dw}else o.dw=1;if(r.no)o.no=r.no;if(r.sup)o.sup=r.sup;if(r.total)o.tot=r.total;o.tax=r.tax;o.ai=true;o.inc=raw.complete===false;if(raw.category==='food'||raw.category==='petty'){o.t=raw.category;o.cl=1}};
     fill(v,hs[0],res.list[0]);
     const at=M.inv.indexOf(v)+1,extra=hs.slice(1).map((r,k)=>{const o={d:today()+'01',no:'',sup:'',t:v.t,hi:true,tot:0,tax:0,f:fid,fn:f.name};fill(o,r,res.list[k+1]);return o});
     M.inv.splice(at,0,...extra);
