@@ -16,7 +16,7 @@ const PROMPT: Record<string, string> = {
   pur: `أنت تقرأ فواتير مشتريات لكافيه (عربية أو إنجليزية، ضريبة القيمة المضافة غالباً 15%). استخرج كل بنود كل فاتورة كما هي دون دمج أو إضافة، وتجاهل صفوف المجاميع والخصم العام.\n${MULTI}\nالشكل المطلوب (القيم للتوضيح فقط):\n{"invoices":[{"date":"2026-10-12","invoice_no":"INV-1001","supplier":"اسم المورد","total_incl_tax":3220.00,"total_tax":420.00,"total_excl_tax":2800.00,"complete":true,"lines":[{"name":"بن برازيلي","qty":10,"unit":"كجم","net":1800.00,"tax":null,"total":null}]}]}\nحيث net مبلغ البند قبل الضريبة، وtax ضريبة البند إن ظهرت، وtotal إجمالي البند شاملاً الضريبة إن ظهر، وإلا null.\n${RULES}`,
   bud: `أنت تقرأ تقرير موازنة (تسوية مبيعات الشبكة) لفرع كافيه (عربي أو إنجليزي). استخرج لكل يوم ظاهر في الملف تاريخه وإجمالي مبلغ الموازنة النهائي لذلك اليوم.\nالشكل المطلوب (القيم للتوضيح فقط):\n{"days":[{"date":"2026-10-12","amount":20000.50}],"label":"اسم الرقم الذي اخترته كما يظهر في الملف"}\nإن كان الملف ليوم واحد فأعد عنصراً واحداً. إن وُجدت عدة أرقام فاختر الإجمالي النهائي للموازنة وليس الأرقام الجزئية.\n${RULES}`,
 };
-const MODELS = [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean) as string[])];
+const MODELS = [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean) as string[])];
 const MAX_B64 = 9_000_000; // حوالي 6.5 ميجابايت للملف الأصلي
 const DEADLINE_MS = 90_000; // حد Supabase 150 ثانية (شاملاً وقت الرفع من الجوال)، فبنسيب هامش كبير
 const ATTEMPT_MS = 25_000; // مهلة كل محاولة
@@ -72,12 +72,12 @@ Deno.serve(async (req) => {
     for (const model of MODELS) {
       const gc = { ...body.generationConfig } as Record<string, unknown>;
       // التفكير بيبطّأ القراءة جداً: نقفله في 2.5، ونخليه أقل مستوى في الموديلات الأحدث (gemini-flash-latest وغيره)
-      gc.thinkingConfig = model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' };
+      gc.thinkingConfig = model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: 'low' };
       for (let attempt = 0; attempt < 2; attempt++) {
         const left = DEADLINE_MS - (Date.now() - t0);
         if (left < 12_000) break;
         const ac = new AbortController();
-        const tm = setTimeout(() => ac.abort(), Math.min(ATTEMPT_MS, left - 5_000));
+        const tm = setTimeout(() => ac.abort(), Math.min(model.includes('lite') ? ATTEMPT_MS : 40_000, left - 5_000));
         const ta = Date.now();
         let st = 0, t = '';
         try {
@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
           let j: any = {};
           try { j = JSON.parse(t); } catch { /* */ }
           const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p?.text ?? '').join('').trim();
-          if (text) { lap('ok ' + seen.join(' | ')); return json({ text, model }); }
+          if (text) { lap('ok ' + seen.join(' | ') + ' → ' + text.slice(0, 300)); return json({ text, model }); }
           break;
         }
         if (st === 401 || st === 403) return json({ error: 'مفتاح Gemini مش شغال (' + st + '). اعمل مفتاح جديد من Google AI Studio.' }, 502);
