@@ -18,7 +18,8 @@ const PROMPT: Record<string, string> = {
 };
 const MODELS = [...new Set([Deno.env.get('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter(Boolean) as string[])];
 const MAX_B64 = 9_000_000; // حوالي 6.5 ميجابايت للملف الأصلي
-const DEADLINE_MS = 130_000; // حد Supabase 150 ثانية
+const DEADLINE_MS = 90_000; // حد Supabase 150 ثانية (شاملاً وقت الرفع من الجوال)، فبنسيب هامش كبير
+const ATTEMPT_MS = 25_000; // مهلة كل محاولة
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 Deno.serve(async (req) => {
@@ -51,12 +52,14 @@ Deno.serve(async (req) => {
     let busy = false, quota = false;
     for (const model of MODELS) {
       const gc = { ...body.generationConfig } as Record<string, unknown>;
-      if (model.startsWith('gemini-2.5')) gc.thinkingConfig = { thinkingBudget: 0 };
+      // التفكير بيبطّأ القراءة جداً: نقفله في 2.5، ونخليه أقل مستوى في الموديلات الأحدث (gemini-flash-latest وغيره)
+      gc.thinkingConfig = model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: 'low' };
       for (let attempt = 0; attempt < 2; attempt++) {
         const left = DEADLINE_MS - (Date.now() - t0);
         if (left < 12_000) break;
         const ac = new AbortController();
-        const tm = setTimeout(() => ac.abort(), Math.min(45_000, left));
+        const tm = setTimeout(() => ac.abort(), Math.min(ATTEMPT_MS, left - 5_000));
+        const ta = Date.now();
         let st = 0, t = '';
         try {
           const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -70,17 +73,19 @@ Deno.serve(async (req) => {
           if ((e as Error).name !== 'AbortError') throw e;
           st = -1;
         } finally { clearTimeout(tm); }
-        seen.push(`${model}:${st === -1 ? 'timeout' : st}`);
+        seen.push(`${model}:${st === -1 ? 'timeout' : st}:${Math.round((Date.now() - ta) / 1000)}s`);
         if (st >= 200 && st < 300) {
           let j: any = {};
           try { j = JSON.parse(t); } catch { /* */ }
           const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p?.text ?? '').join('').trim();
-          if (text) return json({ text, model });
+          if (text) { console.log('read-invoice ok', seen.join(' | ')); return json({ text, model }); }
           break;
         }
         if (st === 401 || st === 403) return json({ error: 'مفتاح Gemini مش شغال (' + st + '). اعمل مفتاح جديد من Google AI Studio.' }, 502);
         if (st === 429) { quota = true; break; }
-        if (st === 503 || st === 500 || st === 504 || st === -1) { busy = true; if (attempt === 0) { await sleep(2000); continue; } break; }
+        if (st === -1) { busy = true; break; } // اتأخر: نجرب الموديل اللي بعده بدل ما نعيد نفس الموديل
+        if (st === 503 || st === 500 || st === 504) { busy = true; if (attempt === 0) { await sleep(2000); continue; } break; }
+        if (st === 400) console.log('read-invoice 400', model, t.slice(0, 300));
         break;
       }
     }
