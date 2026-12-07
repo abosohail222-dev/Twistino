@@ -21,9 +21,17 @@ const MAX_B64 = 9_000_000; // حوالي 6.5 ميجابايت للملف الأ�
 const DEADLINE_MS = 90_000; // حد Supabase 150 ثانية (شاملاً وقت الرفع من الجوال)، فبنسيب هامش كبير
 const ATTEMPT_MS = 25_000; // مهلة كل محاولة
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const toB64 = (u8: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(s);
+};
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const tS = Date.now();
+  const lap = (what: string) => console.log(`read-invoice ${what} +${Math.round((Date.now() - tS) / 100) / 10}s`);
+  lap('start');
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
     const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -36,8 +44,19 @@ Deno.serve(async (req) => {
     const { data: role } = await caller.rpc('my_role');
     const allowed = ['admin', 'manager'].includes(role as string);
     if (!allowed) return json({ error: 'غير مسموح لك بقراءة الفواتير' }, 403);
+    lap('auth');
 
-    const { kind, mime, data } = await req.json();
+    const { kind, mime, path, data: inline } = await req.json();
+    lap('body');
+    let data = inline;
+    // الطريقة الجديدة: الملف مرفوع على bucket invoices، فبنقراه من هناك بصلاحيات المستخدم نفسه (RLS)
+    if (path !== undefined) {
+      if (typeof path !== 'string' || !/^[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,64}$/.test(path)) return json({ error: 'مسار الملف غلط' }, 400);
+      const { data: blob, error } = await caller.storage.from('invoices').download(path);
+      if (error || !blob) return json({ error: 'تعذّر فتح الملف المرفوع: ' + (error?.message ?? '') }, 404);
+      data = toB64(new Uint8Array(await blob.arrayBuffer()));
+      lap(`download ${Math.round(blob.size / 1024)}KB`);
+    }
     if (!PROMPT[kind]) return json({ error: 'نوع غير معروف' }, 400);
     if (typeof data !== 'string' || !data) return json({ error: 'الملف فاضي' }, 400);
     if (data.length > MAX_B64) return json({ error: 'الملف كبير جداً (الحد حوالي 6 ميجابايت)' }, 413);
@@ -78,7 +97,7 @@ Deno.serve(async (req) => {
           let j: any = {};
           try { j = JSON.parse(t); } catch { /* */ }
           const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p?.text ?? '').join('').trim();
-          if (text) { console.log('read-invoice ok', seen.join(' | ')); return json({ text, model }); }
+          if (text) { lap('ok ' + seen.join(' | ')); return json({ text, model }); }
           break;
         }
         if (st === 401 || st === 403) return json({ error: 'مفتاح Gemini مش شغال (' + st + '). اعمل مفتاح جديد من Google AI Studio.' }, 502);
@@ -89,7 +108,7 @@ Deno.serve(async (req) => {
         break;
       }
     }
-    console.log('read-invoice attempts', seen.join(' | '));
+    lap('fail ' + seen.join(' | '));
     if (busy) return json({ error: 'خدمة Gemini عليها ضغط دلوقتي. جرّب تاني بعد دقايق.' }, 503);
     if (quota) return json({ error: 'الحد المجاني لقراءة الفواتير خلص مؤقتاً. جرّب بعد شوية أو بكرة، أو اكتب الفاتورة يدوي.' }, 429);
     return json({ error: 'تعذّرت قراءة الفاتورة (' + seen.join('، ') + ').' }, 502);

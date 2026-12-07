@@ -169,7 +169,7 @@ const LS='kafid_pro_v1',ALL='__all';
 /* ====== ضع هنا بيانات مشروعك من Supabase (Settings ثم API). اتركها فارغة لتعمل النسخة المحلية القديمة. ====== */
 const SB_URL='https://ojgnyudnxxjunnliyltj.supabase.co',SB_KEY='sb_publishable_ddSNslL_625rmdW-PAhBOA_rJL9QpZg';
 const SBON=!!(SB_URL&&SB_KEY)||!!window.__KAFID_DB;
-let S,br,yr=2026,mi=9,pg='home',showAdd=false,_c=0,msg='';
+let S,br,yr=new Date().getFullYear(),mi=new Date().getMonth(),pg='home',showAdd=false,_c=0,msg='';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=v=>{v=parseFloat(v);return isNaN(v)?0:v};
@@ -669,7 +669,13 @@ async function apiRead(file,kind){
  if(!r.ok)throw{code:'api_'+r.status,message:(j.error&&j.error.message)||r.statusText};
  return{list:normRes(parseJson((j.content||[]).map(c=>c.text||'').join(''))),warn:'',pages:0};
 }
-async function fnRead(file,kind){
+async function fnRead(file,kind,src){
+ // الملف بيترفع على الـ storage الأول (رفعه من الجوال سريع ومضمون)، والدالة بتقراه من هناك بدل ما يتبعت جوه الطلب
+ if(src&&src.f===file&&file.size<=6.5e6&&BID[br]){
+  setStep('رفع الملف…');
+  const id=await saveSrc(src);
+  if(id){setStep('قراءة الفاتورة على السيرفر…');const r=await DB.fn('read-invoice',{kind,mime:file.type||'application/pdf',path:BID[br]+'/'+id});return{list:normRes(parseJson(r.text||'')),warn:'',pages:0}}
+ }
  setStep('تجهيز الملف…');
  if((file.type||'').startsWith('image/')&&file.size>6e5){
   try{const bm=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);file=await new Promise(r=>cv.toBlob(r,'image/jpeg',.8))}catch(e){}
@@ -681,8 +687,8 @@ async function fnRead(file,kind){
  const r=await DB.fn('read-invoice',{kind,mime,data:b64});
  return{list:normRes(parseJson(r.text||'')),warn:'',pages:0};
 }
-async function aiRead(file,kind){
- if(SBON)return fnRead(file,kind);
+async function aiRead(file,kind,src){
+ if(SBON)return fnRead(file,kind,src);
  setStep('فحص بيئة القراءة…');
  const sample=typeof claude!=='undefined'&&claude.use?await claude.use('sample'):null;
  if(!sample){if(getKey())return apiRead(file,kind);throw{code:'no_runtime'}}
@@ -764,7 +770,7 @@ async function scanDone(){
 async function attachInv(M,v,f){
   v._busy=true;v._err='';msg='';diagTxt='';render();startProg();
   const src={f,id:null};let res=null;
-  try{res=await aiRead(f,'exp');stopProg()}catch(err){stopProg();v._err=errMsg(err)+' أدخل البيانات يدوياً.'}
+  try{res=await aiRead(f,'exp',src);stopProg()}catch(err){stopProg();v._err=errMsg(err)+' أدخل البيانات يدوياً.'}
   const fid=await saveSrc(src);if(fid){v.f=fid;v.fn=f.name}else{v.fn=f.name}
   if(res){
    if(!res.list.length)v._err='لم يُعثر على فاتورة في الملف. أدخل البيانات يدوياً.';
@@ -926,7 +932,7 @@ app.addEventListener('change',async e=>{
   const f=i.files[0];i.value='';if(!f||!M)return;
   const t=$('#pt').value,d0=draft={st:'reading',t,fn:f.name,src:{f,id:null},no:'',d:'',sup:'',total:0,tax:0,lines:[],note:'',err:'',pos:1,cnt:1};dq=[];diagTxt='';render();startProg();
   try{
-   const res=await aiRead(f,'pur');stopProg();if(draft!==d0)return;
+   const res=await aiRead(f,'pur',d0.src);stopProg();if(draft!==d0)return;
    const out=res.list.map((raw,k)=>{const r=reconcile(raw);return{st:'ready',t,fn:f.name,src:d0.src,no:r.no,d:r.d||today()+'01',sup:r.sup,total:r.total,tax:r.tax,lines:r.lines.length?r.lines:[{n:'',q:1,u:'',a:0}],note:(r.lines.length?'':'لم تُقرأ بنود لهذه الفاتورة. أدخلها يدوياً. ')+r.note,err:'',pos:k+1,cnt:res.list.length}});
    if(!out.length)out.push({st:'ready',t,fn:f.name,src:d0.src,no:'',d:today()+'01',sup:'',total:0,tax:0,lines:[{n:'',q:1,u:'',a:0}],note:'',err:'لم يُعثر على فواتير في الملف. يمكنك إدخال البنود يدوياً.',pos:1,cnt:1});
    if(res.warn)out[0].note=(res.warn+' '+out[0].note).trim();
