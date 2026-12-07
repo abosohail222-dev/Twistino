@@ -408,21 +408,25 @@ function payTot(b,y,m){const M=MO0(b,y,m),T={earn:0,adv:0,net:0,cash:0};(M.pay||
 const pmSel=(p,v)=>`<select data-b="${p}"><option value="cash"${!isBank(v)?' selected':''}>كاش</option><option value="bank"${isBank(v)?' selected':''}>بنك</option></select>`;
 const empCols=['الاسم','الفرع','إجمالي الراتب','الراتب الأساسي'];
 const rEmpTpl=()=>[empCols,...(EMP().length?EMP().map(e=>[e.n,e.b,num(e.g),num(e.bs)]):[['مثال: أحمد محمد',S.branches[0]||'فرع 1',3000,2000]])];
-function empParse(A){
- const hi=A.findIndex(r=>(r||[]).some(c=>norm(c).includes('الاسم')||norm(c)==='اسمالموظف'));if(hi<0)throw{message:'مش لاقي عمود "الاسم" في الملف. نزّل القالب واملاه.'};
- const H=A[hi].map(norm),col=f=>H.findIndex(f),cN=col(h=>h.includes('الاسم')||h.includes('اسم')),cB=col(h=>h.includes('الفرع')),cG=col(h=>h.includes('اجمالي')),cS=col(h=>h.includes('اساسي'));
- if(cG<0||cS<0)throw{message:'لازم الملف يكون فيه عمودين "إجمالي الراتب" و"الراتب الأساسي".'};
- const out=[],err=[],seen=new Set();
- A.slice(hi+1).forEach((r,j)=>{r=r||[];const n=String(r[cN]??'').trim();if(!n&&r.every(c=>c===null||c===''))return;const row=hi+j+2;
-  let b=cB>=0?String(r[cB]??'').trim():'';if(!b&&S.branches.length===1)b=S.branches[0];const g=parseFloat(r[cG]),bs=parseFloat(r[cS]);
+const numX=v=>{if(typeof v==='number')return v;const t=String(v??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,\s]/g,'').replace('٫','.');return t===''?NaN:+t};
+function empParse(wb){
+ const isN=h=>h.includes('اسم')||h==='الموظف'||h==='موظف',isG=h=>h.includes('اجمالي')||h==='الراتب'||h==='راتب',isS=h=>h.includes('اساسي');
+ let A=null,hi=-1;for(const sn of wb.SheetNames){const R=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});const k=R.findIndex(r=>{const H=(r||[]).map(norm);return H.some(isN)&&H.some(isS)});if(k>=0){A=R;hi=k;break}}
+ if(!A)throw{message:'مش لاقي في الملف صف عناوين فيه عمود للاسم وعمود "الراتب الأساسي". نزّل القالب واملاه.'};
+ const H=A[hi].map(norm),cN=H.findIndex(isN),cB=H.findIndex(h=>h.includes('فرع')),cG=H.findIndex(isG),cS=H.findIndex(isS);
+ if(cG<0)throw{message:'مش لاقي عمود "إجمالي الراتب" في الملف.'};
+ const one=S.branches.length===1,out=[],err=[],warn=[],seen=new Set();
+ A.slice(hi+1).forEach((r,j)=>{r=r||[];const n=String(r[cN]??'').trim();if(r.every(c=>c===null||String(c).trim()===''))return;const row=hi+j+2;if(!n||/^(ال)?(اجمالي|مجموع|الاجمالي)$/.test(norm(n)))return;
+  let b=one?S.branches[0]:(cB>=0?String(r[cB]??'').trim():'');const g=numX(r[cG]);let bs=numX(r[cS]);
   if(!n)return err.push(`سطر ${row}: الاسم فاضي`);
   if(!S.branches.includes(b))return err.push(`سطر ${row} (${n}): الفرع "${b}" مش موجود`);
-  if(!(g>0))return err.push(`سطر ${row} (${n}): إجمالي الراتب لازم رقم أكبر من صفر`);
-  if(!(bs>0))return err.push(`سطر ${row} (${n}): الراتب الأساسي لازم رقم أكبر من صفر`);
+  if(!(g>0))return err.push(`سطر ${row} (${n}): إجمالي الراتب "${r[cG]??''}" مش رقم صحيح`);
+  if(!(bs>0)){if(String(r[cS]??'').trim()!=='')return err.push(`سطر ${row} (${n}): الراتب الأساسي "${r[cS]}" مش رقم صحيح`);bs=g;warn.push(n)}
   if(bs>g)return err.push(`سطر ${row} (${n}): الأساسي أكبر من الإجمالي`);
-  const k=b+'|'+norm(n);if(seen.has(k))return err.push(`سطر ${row}: الاسم "${n}" متكرر في نفس الفرع`);seen.add(k);
+  const k=b+'|'+norm(n);if(seen.has(k))return err.push(`سطر ${row}: الاسم "${n}" متكرر`);seen.add(k);
   const old=EMP().find(e=>e.b===b&&norm(e.n)===norm(n));out.push({id:old?old.id:'e'+uid(),n,b,g,bs})});
- return{out,err}}
+ return{out,err,warn}}
+let EMPMSG=null;
 function pgPay(){
  if(br===ALL)return ph('👥 الرواتب')+needBr();
  const M=mo(br,yr,mi),P=M.pay,E=EMPB(br),adm=!SBON||(ME&&ME.role==='admin'),free=E.filter(e=>!P.some(r=>r.e===e.id));
@@ -434,7 +438,7 @@ function pgPay(){
  const add=free.length?`${btn('payFill','＋ تجهيز رواتب الشهر لكل الموظفين ('+free.length+')')} <select id="pa_e">${free.map(e=>`<option value="${e.id}">${esc(e.n)}</option>`).join('')}</select> ${btn('payAdd','＋ إضافة موظف')}`:'';
  const sum=`<div class="sum"><div style="--c:#6741d9"><small>إجمالي الرواتب (بيظهر في قائمة الدخل)</small>${V(money(T.earn))}</div><div style="--c:#c2255c"><small>(−) سلف وأقساط الشهر</small>${V(money(T.adv))}</div><div style="--c:#087f5b"><small>الصافي المستحق</small>${V(money(T.net))}</div></div>`;
  const tbl=`<div class="card"><h3>👥 رواتب ${AR[mi]} ${yr} ${add}</h3>${E.length?'':'<div class="alert">مفيش موظفين للفرع ده. ارفع ملف الموظفين من تحت الأول.</div>'}${TB(h,rows||'<tr><td colspan="17">لسه مفيش رواتب للشهر ده. دوس "تجهيز رواتب الشهر".</td></tr>',P.length?foot:'')}<p class="hint">ساعة الأوفر = الأساسي ÷ 30 ÷ 10 × 1.5. خصم الغياب = الأيام × (الإجمالي ÷ 30)، والتأخير = الساعات × (الإجمالي ÷ 30 ÷ 10). المستحق قبل السلف = الإجمالي + الأوفر + المكافآت − الغياب والتأخير − الخصومات الأخرى، وده اللي بيظهر في قائمة الدخل. السلف والأقساط بتتجاب لوحدها من صفحة السلف. الصافي المدفوع كاش بيتخصم من تصفية الكاش في تاريخ الصرف.</p></div>`;
- const emp=`<div class="card"><h3>📇 بيانات الموظفين (${E.length}) ${btn('empTpl','⬇ قالب Excel')} ${adm?`<label class="ck">⬆ رفع ملف الموظفين<input type="file" accept=".xlsx,.xls,.csv" data-emp="1" hidden></label>`:''}</h3>${TB(TH('الاسم')+TH('إجمالي الراتب','a')+TH('الراتب الأساسي')+TH('قيمة اليوم (للغياب)','d')+TH('ساعة الأوفر','b'),E.map(e=>`<tr><td>${esc(e.n)}</td><td>${fmt2(e.g)}</td><td>${fmt2(e.bs)}</td><td>${fmt2(e.g/30)}</td><td>${fmt2(e.bs/300*1.5)}</td></tr>`).join('')||'<tr><td colspan="5">لا يوجد موظفين.</td></tr>')}<p class="hint">${adm?'الرفع بيستبدل القائمة كلها (لكل الفروع)، وتعديل راتب هنا مش بيغيّر الشهور اللي اتجهزت قبل كده. الأعمدة: الاسم، الفرع، إجمالي الراتب، الراتب الأساسي.':'القائمة بيرفعها الأدمن.'}</p></div>`;
+ const emp=`<div class="card"><h3>📇 بيانات الموظفين (${E.length}) ${btn('empTpl','⬇ قالب Excel')} ${adm?`<label class="ck">⬆ رفع ملف الموظفين<input type="file" accept=".xlsx,.xls,.csv" data-emp="1" hidden></label>`:''}</h3>${EMPMSG?`<div class="alert"${EMPMSG.ok?' style="background:#d3f9d8;color:#087f5b"':''}>${esc(EMPMSG.t)}</div>`:''}${TB(TH('الاسم')+TH('إجمالي الراتب','a')+TH('الراتب الأساسي')+TH('قيمة اليوم (للغياب)','d')+TH('ساعة الأوفر','b'),E.map(e=>`<tr><td>${esc(e.n)}</td><td>${fmt2(e.g)}</td><td>${fmt2(e.bs)}</td><td>${fmt2(e.g/30)}</td><td>${fmt2(e.bs/300*1.5)}</td></tr>`).join('')||'<tr><td colspan="5">لا يوجد موظفين.</td></tr>')}<p class="hint">${adm?'الرفع بيستبدل القائمة كلها (لكل الفروع)، وتعديل راتب هنا مش بيغيّر الشهور اللي اتجهزت قبل كده. الأعمدة: الاسم، الفرع، إجمالي الراتب، الراتب الأساسي.':'القائمة بيرفعها الأدمن.'}</p></div>`;
  return ph(`👥 الرواتب: ${AR[mi]} ${yr}`,btn('xlPay','⬇ Excel')+' ')+sum+tbl+emp;
 }
 function pgAdv(){
@@ -912,7 +916,7 @@ app.addEventListener('change',async e=>{
  if(i.dataset.cmp!==undefined){const n=+i.dataset.cmp;cmp=i.checked?[...new Set([...(cmp||[]),n])]:(cmp||[]).filter(x=>x!==n);render();return}
  if(!S||(SBON&&!ME))return;
  if(i.dataset.dls!==undefined){const f=i.files[0];i.value='';if(!f||RO||br===ALL||!DL.some(x=>x[0]===i.dataset.dls))return;try{if(!window.XLSX)throw{message:'تعذّر تحميل مكتبة Excel.'};DLP=dlParse(XLSX.read(await f.arrayBuffer(),{type:'array'}),f.name);const was=DLP.k;DLP.k=i.dataset.dls;if(was==='kt'&&DLP.k!=='kt'&&!DLP.est)DLP.type+=' ⚠ التنسيق يطابق كشف كيتا، تأكد أنك رفعته على الشركة الصحيحة';msg=''}catch(err){DLP=null;msg='تعذرت قراءة الملف: '+((err&&err.message)||'')}render();return}
- if(i.dataset.emp!==undefined){const f=i.files[0];i.value='';if(!f||RO||(SBON&&ME.role!=='admin'))return;try{if(!window.XLSX)throw{message:'تعذّر تحميل مكتبة Excel.'};const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}),R=empParse(A);if(R.err.length){msg='الملف فيه أخطاء ومتسجلش: '+R.err.slice(0,8).join(' | ')+(R.err.length>8?` (و${R.err.length-8} غيرهم)`:'');return render()}if(!R.out.length){msg='الملف مفيهوش موظفين.';return render()}if(!confirm(`هيتم استبدال قائمة الموظفين بـ ${R.out.length} موظف. تكمل؟`))return;S.emp=R.out;if(SBON){try{await DB.setSetting('employees',S.emp);msg=`✔ اتحفظت بيانات ${R.out.length} موظف.`}catch(err){msg='تعذّر حفظ الموظفين: '+((err&&err.message)||err)}}else{save();msg=`✔ اتحفظت بيانات ${R.out.length} موظف.`}}catch(err){msg='تعذرت قراءة الملف: '+((err&&err.message)||'')}render();return}
+ if(i.dataset.emp!==undefined){const f=i.files[0];i.value='';if(!f||RO||(SBON&&ME.role!=='admin'))return;const done=(ok,t)=>{EMPMSG={ok,t};render()};try{if(!window.XLSX)throw{message:'مكتبة Excel متحمّلتش. اعمل تحديث للصفحة وجرب تاني.'};const R=empParse(XLSX.read(await f.arrayBuffer(),{type:'array'}));if(R.err.length)return done(0,'الملف متسجلش لأن فيه أخطاء: '+R.err.slice(0,10).join(' | ')+(R.err.length>10?` (و${R.err.length-10} غيرهم)`:''));if(!R.out.length)return done(0,'الملف مفيهوش موظفين تحت صف العناوين.');if(!confirm(`هيتم استبدال قائمة الموظفين بـ ${R.out.length} موظف. تكمل؟`))return done(0,'اتلغى الرفع.');const prev=S.emp;S.emp=R.out;if(SBON){try{await DB.setSetting('employees',S.emp)}catch(err){S.emp=prev;return done(0,'تعذّر حفظ الموظفين على السيرفر: '+((err&&err.message)||err))}}else save();done(1,`✔ اتحفظت بيانات ${R.out.length} موظف.`+(R.warn.length?` ملحوظة: ${R.warn.join('، ')} مالهمش راتب أساسي في الملف، فاتحسب الأساسي = الإجمالي.`:''))}catch(err){done(0,'تعذرت قراءة الملف: '+((err&&err.message)||err||''))}return}
  if(i.dataset.u!==undefined)return userChange(i);
  if(i.dataset.af!==undefined){if(i.dataset.af==='u')audU=i.value;else audB=i.value;render();return}
  if(i.dataset.ck!==undefined){const n=+i.dataset.ck;ana=i.checked?[...new Set([...ana,n])]:ana.filter(x=>x!==n);render();return}
