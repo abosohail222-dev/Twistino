@@ -78,6 +78,8 @@ h2{margin:0 0 8px;font-size:1.3rem}h3{margin:0 0 10px;font-size:1.05rem}
 .mrow{padding:12px 18px;border-top:1px solid var(--line)}.mrow h4{margin:0 0 6px;font-size:1.02rem}
 .fm label{display:flex;flex-direction:column;font-size:.8rem;font-weight:700;gap:2px}
 .fm label.pick{flex-direction:row;font-size:1rem}
+details.ierr{display:inline-block;margin:0 4px;font-size:12px;color:#c92a2a;font-weight:700}details.ierr summary{cursor:pointer;list-style:none}details.ierr small{display:block;font-weight:400;max-width:260px;white-space:normal}
+#updbar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:999;background:#fff3bf;border:1px solid #f08c00;border-radius:10px;padding:6px 12px;font-size:13px;box-shadow:0 2px 8px #0002}
 pre.alert,.alert{background:#ffe3e3;border:2px solid #c92a2a;color:#7a1010;border-radius:12px;padding:8px 12px;font-weight:700;margin:8px 0;font-family:inherit}
 button:disabled{opacity:.45;cursor:not-allowed}
 .fm select{width:auto;min-width:170px}
@@ -349,7 +351,7 @@ const chk=v=>{if(!v.hi)return'';if(v.inc)return'⚠ قد تكون ممتدة ع�
 function pgExp(){
  if(br===ALL)return ph('🧾 المصروفات والفواتير')+needBr();
  const M=mo(br,yr,mi),m=calc1(br,yr,mi),sel=(i,f,a)=>`<select data-b="v:${i}:${f}">${a.map(([v,t,on])=>`<option value="${v}"${on?' selected':''}>${t}</option>`).join('')}</select>`;
- const rows=M.inv.map((v,i)=>`<tr><td>${IN(`v:${i}:d`,v.d,'date')}</td><td>${IN(`v:${i}:no`,v.no,'text')}</td><td>${IN(`v:${i}:sup`,v.sup,'text')}</td><td>${sel(i,'t',[['food','غذائية',v.t==='food'],['petty','نثرية',v.t==='petty']])}${v.cl?'<small>🤖 تصنيف تلقائي</small>':''}</td><td>${sel(i,'hi',[['1','بفاتورة',v.hi],['0','بدون فاتورة',!v.hi]])}</td><td>${IN(`v:${i}:tot`,v.tot)}</td><td>${IN(`v:${i}:tax`,v.tax)}</td><td>${V(fmt(num(v.tot)-num(v.tax)))}</td><td>${sel(i,'pm',[['cash','كاش',!isBank(v)],['bank','بنك',isBank(v)]])}</td><td>${v.hi?(v._busy?'⏳ جارٍ قراءة الفاتورة… <b class="prog"></b><br><small class="step"></small>':(v.f?`<button class="back" data-act="view:${i}">📎 ${esc(v.fn||'عرض')}</button> `:'')+`<label class="ck">⬆ ${v.f?'استبدال':'رفع'} ملف<input type="file" accept="application/pdf,image/*" data-att="${i}" hidden></label> <label class="ck">📷 تصوير PDF<input type="file" accept="image/*" capture="environment" data-cam="${i}" hidden></label> ${VS(esc(chk(v)))}${v._err?`<div class="alert">${esc(v._err)}</div>`:''}`):'—'}</td><td><button class="del" data-act="delInv:${i}">🗑</button></td></tr>`).join('');
+ const rows=M.inv.map((v,i)=>`<tr><td>${IN(`v:${i}:d`,v.d,'date')}</td><td>${IN(`v:${i}:no`,v.no,'text')}</td><td>${IN(`v:${i}:sup`,v.sup,'text')}</td><td>${sel(i,'t',[['food','غذائية',v.t==='food'],['petty','نثرية',v.t==='petty']])}${v.cl?'<small>🤖 تصنيف تلقائي</small>':''}</td><td>${sel(i,'hi',[['1','بفاتورة',v.hi],['0','بدون فاتورة',!v.hi]])}</td><td>${IN(`v:${i}:tot`,v.tot)}</td><td>${IN(`v:${i}:tax`,v.tax)}</td><td>${V(fmt(num(v.tot)-num(v.tax)))}</td><td>${sel(i,'pm',[['cash','كاش',!isBank(v)],['bank','بنك',isBank(v)]])}</td><td>${v.hi?(v._busy?'⏳ جارٍ قراءة الفاتورة… <b class="prog"></b><br><small class="step"></small>':(v.f?`<button class="back" data-act="view:${i}">📎 ${esc(v.fn||'عرض')}</button> `:'')+`<label class="ck">⬆ ${v.f?'استبدال':'رفع'} ملف<input type="file" accept="application/pdf,image/*" data-att="${i}" hidden></label> <label class="ck">📷 تصوير PDF<input type="file" accept="image/*" capture="environment" data-cam="${i}" hidden></label> ${VS(esc(chk(v)))}${v._err?`<details class="ierr"><summary>⚠️ ماتقريتش</summary><small>${esc(v._err)}</small></details>`:''}`):'—'}</td><td><button class="del" data-act="delInv:${i}">🗑</button></td></tr>`).join('');
  const h=TH('التاريخ')+TH('رقم الفاتورة')+TH('اسم المورد')+TH('النوع')+TH('الفاتورة')+TH('أصل الفاتورة (بالضريبة)','a')+TH('الضريبة','d')+TH('المبلغ بدون الضريبة','b')+TH('طريقة الدفع','e')+TH('المرفق (يُقرأ تلقائياً)')+TH('');
  return ph(`🧾 المصروفات والفواتير: ${AR[mi]} ${yr}`,`<label class="pick">📷 تصوير فاتورة جديدة<input type="file" accept="image/*" capture="environment" data-camnew hidden></label> `+btn('addInv','＋ إضافة فاتورة')+' '+btn('xlInv','⬇ Excel')+' ')+scanPanel(M)+`<div class="g4">${[['غذائية بفاتورة','fi'],['غذائية بدون فاتورة','fn'],['نثرية بفاتورة','pi'],['نثرية بدون فاتورة','pn']].map(([n,k])=>bx(n,money(m.ex[k]),undefined,k[0]==='f'?'#2f9e44':'#e8590c','🧾')).join('')}${bx('الإجمالي',money(m.exT),undefined,'#5f3dc4','💳')}</div><div class="g2">${bx('مدفوع كاش (يُخصم من الصندوق)',money(M.inv.reduce((a,v)=>a+(isBank(v)?0:invAmt(v)),0)),undefined,'#0b7285','💵')}${bx('مدفوع بنك',money(M.inv.reduce((a,v)=>a+(isBank(v)?invAmt(v):0),0)),undefined,'#1864ab','🏦')}</div><div class="card"><p class="hint">عند رفع فاتورة (PDF أو صورة) على سطر "بفاتورة" تُقرأ أوتوماتيك وتُعبّأ كل بيانات الفاتورة (التاريخ والرقم والمورد والإجمالي والضريبة). إذا احتوى الملف على أكثر من فاتورة يُنشأ سطر مستقل لكل فاتورة. راجع الأرقام قبل الاعتماد، وكلها قابلة للتعديل. الفواتير الغذائية بتترحّل لتكلفة المبيعات بأصل الفاتورة. «طريقة الدفع»: الكاش بيتخصم من تصفية الكاش، والبنك مالوش علاقة بالصندوق. <button class="back" data-act="diag">🔍 فحص القراءة الآلية</button></p>${KEYUI()}${TB(h,rows||'<tr><td colspan="11">لا توجد فواتير.</td></tr>')}</div>`;
 }
@@ -1190,6 +1192,24 @@ boot();
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')&&SBON&&DIRTY){e.preventDefault();saveAll()}});
 window.addEventListener('beforeunload',e=>{if(SBON&&DIRTY){e.preventDefault();e.returnValue=''}});
 setInterval(()=>{const e=document.getElementById('clk');if(e)e.textContent='🕒 '+clkTxt()},1000);
+/* تحديث تلقائي: الصفحة بتشيّك كل ما المستخدم يرجع لها وكل 10 دقايق لو فيه نسخة جديدة من index.html، ولو مفيش شغل مفتوح بتعمل تحديث لوحدها */
+if(location.protocol.startsWith('http')){
+ const pageSig=()=>fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t?t.length+':'+[...t].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,0):null).catch(()=>null);
+ let baseSig=null,checking=false;
+ const busyNow=()=>DIRTY||saving||SCAN||draft||document.querySelector('.prog,input:focus,textarea:focus,select:focus');
+ const checkUpd=async()=>{
+  if(checking)return;checking=true;
+  try{
+   const sig=await pageSig();if(!sig)return;
+   if(!baseSig){baseSig=sig;return}
+   if(sig===baseSig)return;
+   if(!busyNow())return location.reload();
+   if(!document.getElementById('updbar')){const b=document.createElement('div');b.id='updbar';b.innerHTML='🔄 فيه تحديث جديد. احفظ شغلك وبعدين <button class="back" onclick="location.reload()">حدّث</button>';document.body.appendChild(b)}
+  }finally{checking=false}
+ };
+ checkUpd();setInterval(checkUpd,10*60*1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpd()});
+}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded||DIRTY)return;reloaded=true;location.reload()});
