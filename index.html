@@ -803,35 +803,25 @@ function scanPanel(M){
  if(!SCAN||SCAN.M!==M)return'';const v=M.inv[SCAN.i]||{};
  return`<div class="card scanp wr"><b>📷 تصوير فاتورة${v.sup?' — '+esc(v.sup):''}:</b> ${SCAN.busy?'⏳ جارٍ تجهيز الصورة…':`${SCAN.pages.length} صفحة`} <label class="ck">➕ صوّر صفحة كمان<input type="file" accept="image/*" capture="environment" data-cam="${SCAN.i}" hidden></label> <button class="pick" data-act="scanDone"${SCAN.busy||!SCAN.pages.length?' disabled':''}>✔ خلّصت وارفع PDF</button> <button class="back" data-act="scanNo">إلغاء</button><div class="hint" style="flex-basis:100%;margin:0">كل صفحة بتصورها بتتضاف لنفس الفاتورة، ولما تدوس «خلّصت» الصفحات كلها بتتجمع في ملف PDF واحد وتتقري أوتوماتيك.</div></div>`;
 }
-/* ---------- قص الفاتورة المصوّرة زي السكانر: OpenCV بيلاقي حدود الورقة، والمستخدم يقدر يعدّل الأركان، وبعدين تتعدل وتتحسن ---------- */
-let CVP=null;
-function loadCV(){
- if(CVP)return CVP;
- CVP=new Promise((res,rej)=>{
-  const ready=c=>{if(c&&c.Mat)return res({cv:c});if(c&&typeof c.then==='function')return c.then(m=>{window.cv=m;res({cv:m})});if(c)c.onRuntimeInitialized=()=>res({cv:c});else rej(new Error('cv'))};
-  if(window.cv)return ready(window.cv);
-  const s=document.createElement('script');s.src='https://docs.opencv.org/4.10.0/opencv.js';s.async=true;
-  s.onload=()=>ready(window.cv);s.onerror=()=>{CVP=null;rej(new Error('تعذّر تحميل OpenCV'))};document.head.appendChild(s);
- });
- return CVP;
-}
-document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('label');if(l&&l.querySelector('input[capture]'))loadCV().catch(()=>{})},true);
-const orderPts=p=>{const s=[...p].sort((a,b)=>(a.x+a.y)-(b.x+b.y)),r=[s[1],s[2]].sort((a,b)=>(a.y-a.x)-(b.y-b.x));return[s[0],r[0],s[3],r[1]]};
+/* ---------- قص الفاتورة المصوّرة زي السكانر: بنلاقي حدود الورقة من غير مكتبات، والمستخدم يقدر يعدّل الأركان، وبعدين تتعدل وتتحسن ---------- */
+/* بنلاقي الورقة من غير مكتبات: بنصغّر الصورة، ونفصل الفاتح عن الغامق (Otsu)، وناخد أكبر جزء فاتح متصل، وأركانه هي حدود الورقة */
 async function findQuad(img){
- const{cv}=await Promise.race([loadCV(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),30000))]);
- const k=Math.min(1,700/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
- const src=cv.imread(c),g=new cv.Mat(),e=new cv.Mat(),cs=new cv.MatVector(),h=new cv.Mat();let best=null,ba=0;
- try{
-  cv.cvtColor(src,g,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(g,g,new cv.Size(5,5),0);cv.Canny(g,e,50,150);
-  const kr=cv.Mat.ones(3,3,cv.CV_8U);cv.dilate(e,e,kr);kr.delete();
-  cv.findContours(e,cs,h,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
-  for(let i=0;i<cs.size();i++){const ct=cs.get(i),a=cv.contourArea(ct);
-   if(a>ba&&a>c.width*c.height*.15){const ap=new cv.Mat();cv.approxPolyDP(ct,ap,.02*cv.arcLength(ct,true),true);
-    if(ap.rows===4&&cv.isContourConvex(ap)){ba=a;best=[];for(let j=0;j<4;j++)best.push({x:ap.data32S[j*2]/k,y:ap.data32S[j*2+1]/k})}ap.delete()}
-   ct.delete()}
- }finally{src.delete();g.delete();e.delete();cs.delete();h.delete()}
- return best&&orderPts(best);
+ const k=Math.min(1,320/Math.max(img.width,img.height)),w=Math.max(8,Math.round(img.width*k)),h=Math.max(8,Math.round(img.height*k)),c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d');g.drawImage(img,0,0,w,h);const D=g.getImageData(0,0,w,h).data,N=w*h,gr=new Uint8Array(N),hist=new Uint32Array(256);
+ for(let i=0;i<N;i++){const v=(D[i*4]*.299+D[i*4+1]*.587+D[i*4+2]*.114)|0;gr[i]=v;hist[v]++}
+ let sum=0;for(let t=0;t<256;t++)sum+=t*hist[t];let sB=0,wB=0,best=0,th=128;
+ for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=t}}
+ const lab=new Int32Array(N).fill(-1),q=new Int32Array(N);let bestPx=null,bestN=0;
+ for(let s=0;s<N;s++){if(lab[s]!==-1||gr[s]<=th)continue;let qh=0,qt=0;q[qt++]=s;lab[s]=s;const px=[];
+  while(qh<qt){const p=q[qh++];px.push(p);const x=p%w,y=(p/w)|0;for(const n of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(n>=0&&lab[n]===-1&&gr[n]>th){lab[n]=s;q[qt++]=n}}
+  if(px.length>bestN){bestN=px.length;bestPx=px}}
+ if(!bestPx||bestN<N*.12)return null;
+ let tl,tr,br,bl,a=1e9,b=-1e9,c2=-1e9,d=1e9;
+ for(const p of bestPx){const x=p%w,y=(p/w)|0,s=x+y,df=x-y;if(s<a){a=s;tl={x,y}}if(s>b){b=s;br={x,y}}if(df>c2){c2=df;tr={x,y}}if(df<d){d=df;bl={x,y}}}
+ return[tl,tr,br,bl].map(p=>({x:p.x/k,y:p.y/k}));
 }
+let CAMT=0;document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('label');if(l&&l.querySelector('input[capture]'))CAMT=Date.now()},true);
+const orderPts=p=>{const s=[...p].sort((a,b)=>(a.x+a.y)-(b.x+b.y)),r=[s[1],s[2]].sort((a,b)=>(a.y-a.x)-(b.y-b.x));return[s[0],r[0],s[3],r[1]]};
 function cropUI(img,qP){return new Promise(res=>{
  const ov=document.createElement('div');ov.id='cropov';
  ov.innerHTML='<div class="cbar"><b>✂️ حدود الفاتورة</b> <small class="cst">⏳ بحدد حدود الورقة…</small></div><div class="cwrap"><canvas></canvas></div><div class="cbar"><button class="pick" data-c="ok">✔ تمام، اقرا</button><button class="back" data-c="raw">بدون قص</button><button class="back" data-c="no">إلغاء</button></div>';
@@ -1317,7 +1307,7 @@ setInterval(()=>{const e=document.getElementById('clk');if(e)e.textContent='🕒
 if(location.protocol.startsWith('http')){
  const pageSig=()=>fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t?t.length+':'+[...t].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,0):null).catch(()=>null);
  let baseSig=null,checking=false;
- const busyNow=()=>document.getElementById('cropov')||DIRTY||saving||SCAN||draft||document.querySelector('.prog,input:focus,textarea:focus,select:focus');
+ const busyNow=()=>document.getElementById('cropov')||Date.now()-CAMT<180000||DIRTY||saving||SCAN||draft||document.querySelector('.prog,input:focus,textarea:focus,select:focus');
  const checkUpd=async()=>{
   if(checking)return;checking=true;
   try{
