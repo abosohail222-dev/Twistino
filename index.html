@@ -806,23 +806,27 @@ function scanPanel(M){
 /* ---------- قص الفاتورة المصوّرة زي السكانر: بنلاقي حدود الورقة من غير مكتبات، والمستخدم يقدر يعدّل الأركان، وبعدين تتعدل وتتحسن ---------- */
 /* بنلاقي الورقة من غير مكتبات: بنصغّر الصورة، ونفصل الفاتح عن الغامق (Otsu)، وناخد أكبر جزء فاتح متصل، وأركانه هي حدود الورقة */
 async function findQuad(img){
- const k=Math.min(1,320/Math.max(img.width,img.height)),w=Math.max(8,Math.round(img.width*k)),h=Math.max(8,Math.round(img.height*k)),c=document.createElement('canvas');c.width=w;c.height=h;
- const g=c.getContext('2d');g.drawImage(img,0,0,w,h);const D=g.getImageData(0,0,w,h).data,N=w*h,gr=new Uint8Array(N),hist=new Uint32Array(256);
- for(let i=0;i<N;i++){const v=(D[i*4]*.299+D[i*4+1]*.587+D[i*4+2]*.114)|0;gr[i]=v;hist[v]++}
+ const k=Math.min(1,480/Math.max(img.width,img.height)),w=Math.max(8,Math.round(img.width*k)),h=Math.max(8,Math.round(img.height*k)),c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d');g.drawImage(img,0,0,w,h);const D=g.getImageData(0,0,w,h).data,N=w*h,sc=new Uint8Array(N),hist=new Uint32Array(256);
+ // درجة "الورقية": فاتح ومن غير ألوان = الإضاءة ناقص التشبّع
+ for(let i=0;i<N;i++){const r=D[i*4],gg=D[i*4+1],bb=D[i*4+2],mx=Math.max(r,gg,bb),mn=Math.min(r,gg,bb),l=r*.299+gg*.587+bb*.114,v=Math.max(0,Math.min(255,l-1.2*(mx-mn)))|0;sc[i]=v;hist[v]++}
  let sum=0;for(let t=0;t<256;t++)sum+=t*hist[t];let sB=0,wB=0,best=0,th=128;
  for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=t}}
  const lab=new Int32Array(N).fill(-1),q=new Int32Array(N);let bestPx=null,bestN=0;
- for(let s=0;s<N;s++){if(lab[s]!==-1||gr[s]<=th)continue;let qh=0,qt=0;q[qt++]=s;lab[s]=s;const px=[];
-  while(qh<qt){const p=q[qh++];px.push(p);const x=p%w,y=(p/w)|0;for(const n of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(n>=0&&lab[n]===-1&&gr[n]>th){lab[n]=s;q[qt++]=n}}
-  if(px.length>bestN){bestN=px.length;bestPx=px}}
+ for(let s0=0;s0<N;s0++){if(lab[s0]!==-1||sc[s0]<=th)continue;let qh=0,qt=0;q[qt++]=s0;lab[s0]=s0;const px=[];
+  while(qh<qt){const p=q[qh++];px.push(p);const x=p%w,y=(p/w)|0;for(const n of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(n>=0&&lab[n]===-1&&sc[n]>th){lab[n]=s0;q[qt++]=n}}
+  if(px.length>bestN&&px.length<N*.97){bestN=px.length;bestPx=px}}
  if(!bestPx||bestN<N*.12)return null;
  let tl,tr,br,bl,a=1e9,b=-1e9,c2=-1e9,d=1e9;
- for(const p of bestPx){const x=p%w,y=(p/w)|0,s=x+y,df=x-y;if(s<a){a=s;tl={x,y}}if(s>b){b=s;br={x,y}}if(df>c2){c2=df;tr={x,y}}if(df<d){d=df;bl={x,y}}}
- return[tl,tr,br,bl].map(p=>({x:p.x/k,y:p.y/k}));
+ for(const p of bestPx){const x=p%w,y=(p/w)|0,s1=x+y,df=x-y;if(s1<a){a=s1;tl={x,y}}if(s1>b){b=s1;br={x,y}}if(df>c2){c2=df;tr={x,y}}if(df<d){d=df;bl={x,y}}}
+ // ثقة: مساحة الرباعي لازم تقارب عدد بكسلات الورقة (يعني شكلها مستطيل فعلاً)
+ const Q=[tl,tr,br,bl],ar=Math.abs(Q.reduce((t,p,i)=>{const n=Q[(i+1)%4];return t+p.x*n.y-n.x*p.y},0))/2;
+ const sure=ar>0&&bestN/ar>.85&&bestN/ar<1.15;
+ const out=Q.map(p=>({x:p.x/k,y:p.y/k}));out.sure=sure;return out;
 }
 let CAMT=0;document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('label');if(l&&l.querySelector('input[capture]')){CAMT=Date.now();tlog('tap',{ds:Object.keys(l.querySelector('input').dataset).join(',')})}},true);
 /* تتبّع مؤقت لخطوات التصوير (بيتسجل في audit_log باسم cam_debug) عشان نعرف بيقف فين على الجوال */
-function tlog(s,x){try{if(SBON&&ME&&DB&&DB.log)DB.log('cam_debug',Object.assign({s,t:Date.now()%1e7,ua:navigator.userAgent.slice(0,60)},x||{})).catch(()=>{})}catch(e){}}
+function tlog(s,x){return;try{if(SBON&&ME&&DB&&DB.log)DB.log('cam_debug',Object.assign({s,t:Date.now()%1e7,ua:navigator.userAgent.slice(0,60)},x||{})).catch(()=>{})}catch(e){}}
 document.addEventListener('change',e=>{const i=e.target;if(i&&i.type==='file'&&i.hasAttribute('capture'))tlog('change',{ds:Object.keys(i.dataset).join(','),n:i.files?i.files.length:-1,inApp:app.contains(i)})},true);
 addEventListener('error',e=>tlog('jserr',{m:String(e.message).slice(0,200),l:e.lineno}));
 addEventListener('unhandledrejection',e=>tlog('rej',{m:String(e.reason&&e.reason.message||e.reason).slice(0,200)}));
@@ -835,12 +839,13 @@ function cropUI(img,qP){return new Promise(res=>{
  tlog('ov',{ww:wr.clientWidth,wh:wr.clientHeight,sc:+sc.toFixed(3)});cn.width=Math.max(10,Math.round(img.width*sc));cn.height=Math.max(10,Math.round(img.height*sc));const g=cn.getContext('2d');
  let P=[[.06,.06],[.94,.06],[.94,.94],[.06,.94]].map(([x,y])=>({x:x*cn.width,y:y*cn.height})),moved=false,drag=-1;
  const draw=()=>{g.drawImage(img,0,0,cn.width,cn.height);g.strokeStyle='#f76707';g.lineWidth=3;g.beginPath();P.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();g.stroke();g.fillStyle='rgba(247,103,7,.85)';P.forEach(p=>{g.beginPath();g.arc(p.x,p.y,13,0,7);g.fill()})};
- qP.then(q=>{if(q&&!moved){P=q.map(p=>({x:p.x*sc,y:p.y*sc}));st.textContent='اتحددت الحدود. اسحب أي ركن لو محتاج تعدّل.'}else if(!q)st.textContent='ماقدرتش ألاقي الحدود. اسحب الأركان على حدود الورقة.';draw()}).catch(()=>{st.textContent='اسحب الأركان على حدود الورقة.'});
+ let auto=null;const stopAuto=()=>{if(auto){clearInterval(auto);auto=null;st.textContent='اسحب أي ركن لو محتاج تعدّل، وبعدين دوس «تمام».'}};
+ qP.then(q=>{if(q&&!moved){P=q.map(p=>({x:p.x*sc,y:p.y*sc}));if(q.sure){let n=2;st.textContent=`✂️ هيتقص لوحده خلال ${n}… المس الصورة لو عايز تعدّل`;auto=setInterval(()=>{if(--n>0)st.textContent=`✂️ هيتقص لوحده خلال ${n}… المس الصورة لو عايز تعدّل`;else{clearInterval(auto);auto=null;ov.querySelector('[data-c=ok]').click()}},1000)}else st.textContent='اتحددت الحدود تقريباً. اتأكد من الأركان ودوس «تمام».'}else if(!q)st.textContent='ماقدرتش ألاقي الحدود. اسحب الأركان على حدود الورقة.';draw()}).catch(()=>{st.textContent='اسحب الأركان على حدود الورقة.'});
  const pos=e=>{const r=cn.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
- cn.onpointerdown=e=>{const m=pos(e);let bd=1e9;P.forEach((p,i)=>{const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;drag=i}});if(bd>60)drag=-1;else{moved=true;cn.setPointerCapture(e.pointerId)}};
+ cn.onpointerdown=e=>{stopAuto();const m=pos(e);let bd=1e9;P.forEach((p,i)=>{const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;drag=i}});if(bd>60)drag=-1;else{moved=true;cn.setPointerCapture(e.pointerId)}};
  cn.onpointermove=e=>{if(drag<0)return;const m=pos(e);P[drag]={x:Math.max(0,Math.min(cn.width,m.x)),y:Math.max(0,Math.min(cn.height,m.y))};draw()};
  cn.onpointerup=cn.onpointercancel=()=>{drag=-1};
- ov.onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;ov.remove();res(c==='ok'?orderPts(P.map(p=>({x:p.x/sc,y:p.y/sc}))):c)};
+ ov.onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;if(auto){clearInterval(auto);auto=null}ov.remove();res(c==='ok'?orderPts(P.map(p=>({x:p.x/sc,y:p.y/sc}))):c)};
  draw();
 })}
 function homog(a,b){
