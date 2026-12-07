@@ -820,14 +820,19 @@ async function findQuad(img){
  for(const p of bestPx){const x=p%w,y=(p/w)|0,s=x+y,df=x-y;if(s<a){a=s;tl={x,y}}if(s>b){b=s;br={x,y}}if(df>c2){c2=df;tr={x,y}}if(df<d){d=df;bl={x,y}}}
  return[tl,tr,br,bl].map(p=>({x:p.x/k,y:p.y/k}));
 }
-let CAMT=0;document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('label');if(l&&l.querySelector('input[capture]'))CAMT=Date.now()},true);
+let CAMT=0;document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('label');if(l&&l.querySelector('input[capture]')){CAMT=Date.now();tlog('tap',{ds:Object.keys(l.querySelector('input').dataset).join(',')})}},true);
+/* تتبّع مؤقت لخطوات التصوير (بيتسجل في audit_log باسم cam_debug) عشان نعرف بيقف فين على الجوال */
+function tlog(s,x){try{if(SBON&&ME&&DB&&DB.log)DB.log('cam_debug',Object.assign({s,t:Date.now()%1e7,ua:navigator.userAgent.slice(0,60)},x||{})).catch(()=>{})}catch(e){}}
+document.addEventListener('change',e=>{const i=e.target;if(i&&i.type==='file'&&i.hasAttribute('capture'))tlog('change',{ds:Object.keys(i.dataset).join(','),n:i.files?i.files.length:-1,inApp:app.contains(i)})},true);
+addEventListener('error',e=>tlog('jserr',{m:String(e.message).slice(0,200),l:e.lineno}));
+addEventListener('unhandledrejection',e=>tlog('rej',{m:String(e.reason&&e.reason.message||e.reason).slice(0,200)}));
 const orderPts=p=>{const s=[...p].sort((a,b)=>(a.x+a.y)-(b.x+b.y)),r=[s[1],s[2]].sort((a,b)=>(a.y-a.x)-(b.y-b.x));return[s[0],r[0],s[3],r[1]]};
 function cropUI(img,qP){return new Promise(res=>{
  const ov=document.createElement('div');ov.id='cropov';
  ov.innerHTML='<div class="cbar"><b>✂️ حدود الفاتورة</b> <small class="cst">⏳ بحدد حدود الورقة…</small></div><div class="cwrap"><canvas></canvas></div><div class="cbar"><button class="pick" data-c="ok">✔ تمام، اقرا</button><button class="back" data-c="raw">بدون قص</button><button class="back" data-c="no">إلغاء</button></div>';
  document.body.appendChild(ov);
  const cn=ov.querySelector('canvas'),wr=ov.querySelector('.cwrap'),st=ov.querySelector('.cst'),sc=Math.min((wr.clientWidth-24)/img.width,(wr.clientHeight-24)/img.height);
- cn.width=Math.round(img.width*sc);cn.height=Math.round(img.height*sc);const g=cn.getContext('2d');
+ tlog('ov',{ww:wr.clientWidth,wh:wr.clientHeight,sc:+sc.toFixed(3)});cn.width=Math.max(10,Math.round(img.width*sc));cn.height=Math.max(10,Math.round(img.height*sc));const g=cn.getContext('2d');
  let P=[[.06,.06],[.94,.06],[.94,.94],[.06,.94]].map(([x,y])=>({x:x*cn.width,y:y*cn.height})),moved=false,drag=-1;
  const draw=()=>{g.drawImage(img,0,0,cn.width,cn.height);g.strokeStyle='#f76707';g.lineWidth=3;g.beginPath();P.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();g.stroke();g.fillStyle='rgba(247,103,7,.85)';P.forEach(p=>{g.beginPath();g.arc(p.x,p.y,13,0,7);g.fill()})};
  qP.then(q=>{if(q&&!moved){P=q.map(p=>({x:p.x*sc,y:p.y*sc}));st.textContent='اتحددت الحدود. اسحب أي ركن لو محتاج تعدّل.'}else if(!q)st.textContent='ماقدرتش ألاقي الحدود. اسحب الأركان على حدود الورقة.';draw()}).catch(()=>{st.textContent='اسحب الأركان على حدود الورقة.'});
@@ -858,16 +863,18 @@ function warpScan(img,Q){
  og.putImageData(O,0,0);return new Promise(r=>oc.toBlob(r,'image/jpeg',.85));
 }
 async function scanCrop(f){
- const bm=await createImageBitmap(f),k=Math.min(1,2400/Math.max(bm.width,bm.height)),img=document.createElement('canvas');
+ tlog('crop0',{sz:f.size,ty:f.type});
+ const bm=await createImageBitmap(f),k=Math.min(1,2400/Math.max(bm.width,bm.height)),img=document.createElement('canvas');tlog('bm',{w:bm.width,h:bm.height});
  img.width=Math.round(bm.width*k);img.height=Math.round(bm.height*k);img.getContext('2d').drawImage(bm,0,0,img.width,img.height);
- const r=await cropUI(img,findQuad(img));
+ const qp=findQuad(img);qp.then(q=>tlog('quad',{ok:!!q}),e=>tlog('quaderr',{m:String(e&&e.message)}));const r=await cropUI(img,qp);tlog('choice',{c:typeof r==='string'?r:'ok'});
  if(r==='no')return null;if(r==='raw')return f;
  return await warpScan(img,r);
 }
 const CAMPG=new WeakMap();
 async function camOne(M,k,f,add){
  const v=M.inv[k];if(!v)return;
- try{const c=await scanCrop(f);if(c===null){if(!v.f&&!v.sup&&!num(v.tot)&&M.inv[k]===v){M.inv.splice(k,1);save()}return render()}f=c}catch(e){}
+ tlog('camOne',{add});
+ try{const c=await scanCrop(f);if(c===null){if(!v.f&&!v.sup&&!num(v.tot)&&M.inv[k]===v){M.inv.splice(k,1);save()}return render()}f=c}catch(e){tlog('croperr',{m:String(e&&e.message).slice(0,200)})}
  v._busy=true;render();
  let jpg;try{jpg=await camJpeg(f)}catch(e){delete v._busy;v._err='تعذّر تجهيز الصورة: '+((e&&e.message)||'');save();return render()}
  const pages=add&&CAMPG.get(v)?[...CAMPG.get(v),jpg]:[jpg];CAMPG.set(v,pages);
