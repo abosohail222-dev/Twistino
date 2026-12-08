@@ -37,8 +37,8 @@ button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 .side{position:sticky;top:12px;background:var(--surface);border-radius:22px;padding:12px;display:flex;flex-direction:column;gap:6px}
 .side h3{margin:2px 6px 6px}
 .mb{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:14px;padding:7px 14px;color:#fff;background:hsl(var(--h) 66% 38%);font-weight:700}
-.mb small{opacity:.92}.mb.on{outline:3px solid var(--accent2);outline-offset:2px}
-.mb:hover{filter:brightness(1.12)}
+.mb small{opacity:.92}.mb{transition:transform .15s,opacity .15s}.sm:has(.mb.on) .mb:not(.on){opacity:.6}.mb.on{opacity:1;outline:3px solid #fff;outline-offset:-6px;box-shadow:0 0 0 4px hsl(var(--h) 66% 38%),0 8px 20px rgba(0,0,0,.35);transform:scale(1.07);font-weight:900;position:relative;z-index:1}.mb.on span:before{content:'✔ '}
+.mb:hover{filter:brightness(1.12);opacity:1}
 .card,.sec{background:var(--surface);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 6px 22px rgba(40,30,90,.12)}
 h2{margin:0 0 8px;font-size:1.3rem}h3{margin:0 0 10px;font-size:1.05rem}
 .pt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -75,7 +75,7 @@ h2{margin:0 0 8px;font-size:1.3rem}h3{margin:0 0 10px;font-size:1.05rem}
 .bar{height:9px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:var(--c,#5f3dc4)}
 .ck{display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border-radius:999px;padding:3px 12px;font-weight:700}
 .ck input{width:auto}
-@media (max-width:860px){.lay{grid-template-columns:1fr}.side{position:static;flex-direction:row;overflow-x:auto}.side h3{display:none}.mb{flex:none;flex-direction:column;min-width:80px;gap:0}}
+@media (max-width:860px){.lay{grid-template-columns:1fr}.side{position:static;flex-direction:row;overflow-x:auto}.side h3{display:none}.mb{flex:none;flex-direction:column;min-width:80px;gap:0}.sg.sm{padding:10px 8px}.mb.on{transform:scale(1.04)}}
 .arw{text-align:center;color:#14121f;font-size:1.7rem;line-height:1;margin:-6px 0 8px}
 .mc{border-radius:24px;overflow:hidden;background:var(--surface);box-shadow:0 12px 32px rgba(40,20,90,.3);margin-bottom:14px;border:3px solid #6741d9}
 .mch{display:flex;align-items:center;gap:16px;padding:16px 22px;background:linear-gradient(135deg,#2b2547,#6741d9 60%,#c2255c);color:#fff}
@@ -155,8 +155,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .clk{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.85rem}
 .fdb{padding:10px 14px}.fdb .tv{margin:4px 0 0}
 /* ---- شريط الحفظ اليدوي (زي Cavida) ---- */
-#savebar{position:fixed;inset-inline:0;bottom:14px;margin:auto;width:max-content;max-width:94vw;z-index:50;display:none;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:#fff8e1;border:3px solid #f08c00;color:#5c3b00;border-radius:18px;padding:10px 16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#savebar{position:fixed;inset-inline:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));margin:auto;width:max-content;max-width:94vw;z-index:50;display:none;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:#fff8e1;border:3px solid #f08c00;color:#5c3b00;border-radius:18px;padding:10px 16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #savebar.on{display:flex}
+.btn.svh{opacity:.55}.btn.svh.dirty{opacity:1;background:#2f9e44;border-color:#fff;font-weight:900;animation:svp 1.6s infinite}@keyframes svp{50%{box-shadow:0 0 0 5px rgba(47,158,68,.35)}}
+.zm{display:inline-flex;gap:4px}.zm .btn{padding:6px 10px}
 #savebar .serr{flex-basis:100%;text-align:center;color:#c92a2a;background:#fff5f5;border-radius:10px;padding:6px 10px;font-size:.95rem}
 #savebar .sv{background:linear-gradient(135deg,#2f9e44,#087f5b);color:#fff;border:0;border-radius:12px;padding:10px 22px;font:inherit;font-weight:900;font-size:1.05rem;cursor:pointer}
 #savebar .ud{background:#fff;color:#c92a2a;border:2px solid #c92a2a;border-radius:12px;padding:8px 16px;font:inherit;font-weight:800;cursor:pointer}
@@ -311,7 +313,7 @@ function addUnitName(n){n=String(n||'').trim();if(!n||UNITS().includes(n))return
 /* ---------- الرسوم البيانية ---------- */
 const kk=v=>{const a=Math.abs(v),g=v<0?'−':'';return a>=1e6?g+(a/1e6).toFixed(1)+'M':a>=1e4?g+Math.round(a/1e3)+'k':a>=1e3?g+(a/1e3).toFixed(1)+'k':g+Math.round(a)};
 const nice=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return(f<=1?1:f<=2?2:f<=4?4:f<=8?8:10)*p};
-function yearSeries(){return AR.map((n,i)=>{const m=CALC(br,yr,i);return{i,n,rev:m.cash+m.net+m.del,cash:m.cash,net:m.net,del:m.del,op:m.ops+m.sal+m.oe,cost:m.costT}})}
+function yearSeries(){return AR.map((n,i)=>{const m=CALC(br,yr,i);return{i,n,rev:m.cash+m.net+m.del,cash:m.cash,net:m.net,del:m.del,op:m.ops+m.sal+m.oe,cost:m.costT,exp:m.expAll,ni:m.ni0}})}
 function barSVG(D,L,mode){
  const W=760,H=290,pl=10,pr=50,pt=22,pb=30,iw=W-pl-pr,ih=H-pt-pb,sl=iw/12;
  const tot=d=>mode==='stack'?L.reduce((a,x)=>a+Math.max(0,d[x.k]),0):Math.max(...L.map(x=>Math.max(0,d[x.k])),0);
@@ -336,6 +338,32 @@ function chartCost(){
  const L=[{k:'rev',n:'الإيرادات',c:'#087f5b'},{k:'op',n:'التكاليف التشغيلية',c:'#c2410c'}];
  return ccard(`⚖️ التكاليف التشغيلية مقابل الإيرادات — ${yr}`,`${scope()} · التكاليف التشغيلية = الرواتب + الإيجارات + المرافق + مصروفات شركات التوصيل`,L,[['إجمالي الإيرادات',money(R)],['التكاليف التشغيلية',money(O)],['نسبتها إلى الإيرادات',R?pct(O,R):'—'],['الفرق',money(R-O)]],(R>0||O>0)?barSVG(D,L,'group'):'<div class="emp">لا توجد بيانات في هذه السنة بعد.</div>');
 }
+function incSVG(D){
+ const W=760,H=300,pl=10,pr=50,pt=22,pb=30,iw=W-pl-pr,ih=H-pt-pb,sl=iw/12;
+ const hiV=nice(Math.max(...D.map(d=>Math.max(d.rev,d.exp,d.ni)),0)),lw=Math.min(0,...D.map(d=>d.ni)),loV=lw<0?-nice(-lw):0,Y=v=>pt+(hiV-v)/(hiV-loV)*ih;let g='';
+ const tk=[0,hiV/2,hiV];if(loV<0)tk.push(loV);
+ tk.forEach(t=>{const y=Y(t);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="rgba(110,105,140,${t===0?.5:.22})"${t?' stroke-dasharray="3 4"':''}/><text x="${W-pr+8}" y="${y+4}" font-size="11" fill="#66647c">${kk(t)}</text>`});
+ const P=[];
+ D.forEach(d=>{const x0=pl+(11-d.i)*sl,cx=x0+sl/2,cur=d.i===mi,bw=sl*.3,y0=Y(0);let bars='';
+  [['rev','#087f5b',-1],['exp','#c2410c',1]].forEach(([k,c,s])=>{const v=Math.max(0,d[k]),y=Y(v);if(v>0)bars+=`<rect x="${s<0?cx-bw-1:cx+1}" y="${y}" width="${bw}" height="${Math.max(.5,y0-y)}" rx="3" fill="${c}"/>`});
+  if(d.rev||d.exp)P.push({x:cx,y:Y(d.ni),v:d.ni});
+  const tip=`${AR[d.i]} ${yr}\nالإيرادات: ${money(d.rev)}\nإجمالي المصروفات: ${money(d.exp)}\nصافي الدخل: ${money(d.ni)}`;
+  g+=`<g data-mo="${d.i}" style="cursor:pointer"><title>${tip}</title><rect x="${x0+2}" y="${pt-10}" width="${sl-4}" height="${ih+pb}" fill="${cur?'rgba(95,61,196,.12)':'transparent'}" stroke="${cur?'#5f3dc4':'none'}" stroke-width="1.5" rx="8"/>${bars}<text x="${cx}" y="${H-10}" text-anchor="middle" font-size="11" font-weight="${cur?800:500}" fill="${cur?'#5f3dc4':'#66647c'}">${AR[d.i]}</text></g>`});
+ if(P.length>1)g+=`<polyline points="${P.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#5f3dc4" stroke-width="2.5" stroke-linejoin="round" pointer-events="none"/>`;
+ P.forEach(p=>{g+=`<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="${p.v<0?'#c92a2a':'#5f3dc4'}" stroke="#fff" stroke-width="1.5" pointer-events="none"/><text x="${p.x}" y="${p.v<0?p.y+16:p.y-8}" text-anchor="middle" font-size="10" font-weight="800" fill="${p.v<0?'#c92a2a':'#5f3dc4'}" pointer-events="none">${kk(p.v)}</text>`});
+ return`<svg viewBox="0 0 ${W} ${H}" style="direction:ltr" role="img">${g}</svg>`;
+}
+function chartInc(){
+ const D=yearSeries(),R=D.reduce((a,d)=>a+d.rev,0),E=D.reduce((a,d)=>a+d.exp,0);
+ const L=[{n:'الإيرادات',c:'#087f5b'},{n:'إجمالي المصروفات',c:'#c2410c'},{n:'صافي الدخل',c:'#5f3dc4'}];
+ return ccard(`📊 قائمة الدخل — ${yr}`,`${scope()} · اضغط على أي شهر للانتقال إليه`,L,[['إجمالي الإيرادات',money(R)],['إجمالي المصروفات',money(E)],['صافي الدخل',money(R-E)],['هامش الصافي',R?pct(R-E,R):'—']],(R>0||E>0)?incSVG(D):'<div class="emp">لا توجد بيانات في هذه السنة بعد.</div>');
+}
+function expBreak(m){
+ const I=[['تكلفة المبيعات (مصروفات غذائية)',m.costT,'#7048e8','🧾'],['الرواتب',m.opSal,'#1864ab','👥'],['الإيجارات',m.opRent,'#0b7285','🏠'],['المرافق',m.opUtil,'#2f9e44','💡'],['مصروفات شركات التوصيل',m.opDel,'#e8590c','🚚']];
+ const ac=m.ac||{};Object.keys(ac).sort(arS).forEach(k=>I.push([k||NOAC,ac[k],'#c2255c','🧩']));
+ const L=I.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ return`<div class="pc"><div class="ph2"><span class="hi">📉</span><div><small>توزيع مصروفات ${AR[mi]} ${yr} (النسبة من إجمالي المصروفات)</small>${V(money(m.expAll))}</div></div>${L.length?rl(L,m.expAll):'<p class="hint">لا توجد مصروفات مسجلة لهذا الشهر.</p>'}</div>`;
+}
 function pgHome(){
  const m=CALC(br,yr,mi),R=m.rev,P=x=>pct(x,R);
  const T=(ic,n,v,c)=>`<div class="tl" style="--c:${c}"><div class="tt"><span class="ti">${ic}</span><span class="tn">${n}</span></div><div class="tv">${V(money(v))}</div><div class="tp">${VI(pct(v,R))}<span class="tx">من إجمالي الإيرادات</span></div><div class="bar"><i style="width:${R>0?Math.max(0,Math.min(100,v/R*100)).toFixed(1):0}%"></i></div></div>`;
@@ -347,7 +375,7 @@ function pgHome(){
  const D=yearSeries().filter(d=>d.rev>0),hi=D.length?D.reduce((b,d)=>d.rev>b.rev?d:b):null,lo=D.length?D.reduce((b,d)=>d.rev<b.rev?d:b):null;
  const rank=`<div class="g2">${bx('أعلى شهر إيراداً — '+yr,hi?hi.n+' · '+money(hi.rev):'—',undefined,'#087f5b','🏆')}${bx('أقل شهر إيراداً — '+yr,lo&&D.length>1?lo.n+' · '+money(lo.rev):'—',undefined,'#c92a2a','📉')}</div>`;
  const hint=R>0?'':`<div class="card"><p class="hint">لا توجد إيرادات لهذا الشهر بعد. أدخلها من <b>تفاصيل المبيعات</b>${br===ALL?' بعد اختيار فرع':''}.</p></div>`;
- return big+tiles+hint+`<div class="hgrid">${costs}</div>${ni}${rank}`;
+ return big+tiles+hint+`<div class="hgrid">${costs}</div>${ni}${chartInc()}<div class="hgrid">${expBreak(m)}</div>${rank}`;
 }
 function pgSales(){
  if(br===ALL)return ph('📋 جدول تفاصيل المبيعات')+needBr();
@@ -370,7 +398,7 @@ function pgExp(){
  const er=M.inv.map((v,i)=>v.k!=='e'?'':`<tr><td>${IN(`v:${i}:d`,v.d,'date')}</td><td>${IN(`v:${i}:sup`,v.sup,'text')}</td><td><input data-b="v:${i}:ac" type="text" list="acList" value="${esc(v.ac||'')}" placeholder="اختر أو اكتب حساب"></td><td>${IN(`v:${i}:tot`,v.tot)}</td><td>${sel(i,'pm',[['cash','كاش',!isBank(v)],['bank','بنك',isBank(v)]])}</td><td>${v._busy?'⏳ <b class="prog"></b>':(v.f?`<button class="ico" data-act="view:${i}" title="${esc(v.fn||'عرض المرفق')}">📎</button>`:'')+`<label class="ico" title="${v.f?'استبدال الملف':'إرفاق إيصال'}">⬆<input type="file" accept="application/pdf,image/*" data-att="${i}" hidden></label><label class="ico" title="تصوير الإيصال">📷<input type="file" accept="image/*" capture="environment" data-cam="${i}" hidden></label>${CAMPG.get(v)?`<label class="ico" title="إضافة صفحة">➕<input type="file" accept="image/*" capture="environment" data-campg="${i}" hidden></label>`:''}${v._err?`<details class="ierr"><summary title="ماتحفظش">⚠️</summary><small>${esc(v._err)}</small></details>`:''}`}</td><td><button class="del" data-act="delInv:${i}">🗑</button></td></tr>`).join('');
  const expCard=`<div class="card"><h3>💸 المصروفات (من غير فاتورة ولا ضريبة)</h3>${TB(TH('التاريخ')+TH('البيان')+TH('الحساب')+TH('المبلغ','a')+TH('طريقة الدفع','e')+TH('الإيصال')+TH(''),er||'<tr><td colspan="7">لا توجد مصروفات.</td></tr>')}<div style="margin-top:8px">${btn('addExp','＋ إضافة مصروف')}</div></div>`;
  const h=TH('التاريخ')+TH('رقم الفاتورة')+TH('اسم المورد')+TH('النوع')+TH('الحساب (للغير غذائية)')+TH('الفاتورة')+TH('أصل الفاتورة (بالضريبة)','a')+TH('الضريبة','d')+TH('المبلغ بدون الضريبة','b')+TH('طريقة الدفع','e')+TH('المرفق (يُقرأ تلقائياً)')+TH('');
- return ph(`🧾 المصروفات والفواتير: ${AR[mi]} ${yr}`,`<label class="pick">📷 تصوير فاتورة جديدة<input type="file" accept="image/*" capture="environment" data-camnew hidden></label> `+btn('xlInv','⬇ Excel')+' ')+scanPanel(M)+`<div class="g4">${[['غذائية بفاتورة','fi'],['غذائية بدون فاتورة','fn'],['غير غذائية بفاتورة','pi'],['غير غذائية بدون فاتورة + المصروفات','pn']].map(([n,k])=>bx(n,money(m.ex[k]),undefined,k[0]==='f'?'#2f9e44':'#e8590c','🧾')).join('')}${bx('الإجمالي',money(m.exT),undefined,'#5f3dc4','💳')}</div><div class="g2">${bx('مدفوع كاش (يُخصم من الصندوق)',money(M.inv.reduce((a,v)=>a+(isBank(v)?0:invAmt(v)),0)),undefined,'#0b7285','💵')}${bx('مدفوع بنك',money(M.inv.reduce((a,v)=>a+(isBank(v)?invAmt(v):0),0)),undefined,'#1864ab','🏦')}</div><div class="card"><p class="hint">عند رفع فاتورة (PDF أو صورة) على سطر "بفاتورة" تُقرأ أوتوماتيك وتُعبّأ كل بيانات الفاتورة (التاريخ والرقم والمورد والإجمالي والضريبة). إذا احتوى الملف على أكثر من فاتورة يُنشأ سطر مستقل لكل فاتورة. راجع الأرقام قبل الاعتماد، وكلها قابلة للتعديل. الفواتير الغذائية بتترحّل لتكلفة المبيعات بأصل الفاتورة. «طريقة الدفع»: الكاش بيتخصم من تصفية الكاش، والبنك مالوش علاقة بالصندوق. <button class="back" data-act="diag">🔍 فحص القراءة الآلية</button></p>${KEYUI()}${TB(h,rows||'<tr><td colspan="12">لا توجد فواتير.</td></tr>')}<div style="margin-top:8px">${btn('addInv','＋ إضافة فاتورة')}</div><datalist id="acList">${ACCTS().map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div>`+expCard;
+ return ph(`🧾 المصروفات والفواتير: ${AR[mi]} ${yr}`,`<label class="pick">📷 تصوير فاتورة جديدة<input type="file" accept="image/*" capture="environment" data-camnew hidden></label> `+btn('xlInv','⬇ Excel')+' ')+scanPanel(M)+`<div class="g3">${bx('مصروفات غذائية',money(m.ex.fi+m.ex.fn),pct(m.ex.fi+m.ex.fn,m.exT)+' من الإجمالي','#2f9e44','🥗')}${bx('مصروفات أخرى',money(m.ex.pi+m.ex.pn),pct(m.ex.pi+m.ex.pn,m.exT)+' من الإجمالي','#e8590c','🧩')}${bx('الإجمالي',money(m.exT),undefined,'#5f3dc4','💳')}</div><div class="g2">${bx('مدفوع كاش (يُخصم من الصندوق)',money(M.inv.reduce((a,v)=>a+(isBank(v)?0:invAmt(v)),0)),undefined,'#0b7285','💵')}${bx('مدفوع بنك',money(M.inv.reduce((a,v)=>a+(isBank(v)?invAmt(v):0),0)),undefined,'#1864ab','🏦')}</div><div class="card"><p class="hint">عند رفع فاتورة (PDF أو صورة) على سطر "بفاتورة" تُقرأ أوتوماتيك وتُعبّأ كل بيانات الفاتورة (التاريخ والرقم والمورد والإجمالي والضريبة). إذا احتوى الملف على أكثر من فاتورة يُنشأ سطر مستقل لكل فاتورة. راجع الأرقام قبل الاعتماد، وكلها قابلة للتعديل. الفواتير الغذائية بتترحّل لتكلفة المبيعات بأصل الفاتورة. «طريقة الدفع»: الكاش بيتخصم من تصفية الكاش، والبنك مالوش علاقة بالصندوق. <button class="back" data-act="diag">🔍 فحص القراءة الآلية</button></p>${KEYUI()}${TB(h,rows||'<tr><td colspan="12">لا توجد فواتير.</td></tr>')}<div style="margin-top:8px">${btn('addInv','＋ إضافة فاتورة')}</div><datalist id="acList">${ACCTS().map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div>`+expCard;
 }
 function itemForm(){return`<div class="fm wr"><input id="ni_n" type="text" placeholder="اسم الصنف"><select id="ni_u" title="الوحدة">${unitOpts(UNSEL||'كجم')}</select><input id="ni_u2" type="text" placeholder="وحدة جديدة" style="width:120px">${btn('addUnit','＋ وحدة')}<input id="ni_p" type="number" step="any" placeholder="السعر"><select id="ni_t"><option value="bean">بن</option><option value="wh">أصناف المستودع</option><option value="kit">منتجات المطبخ</option></select>${btn('addItem','＋ إضافة صنف')}</div>`}
 function draftUI(){
@@ -635,10 +663,13 @@ function build(){
  if(SBON){if(RECOV)return recUI();if(loading)return`<div class="card"><p>⏳ جارٍ التحميل…</p></div>`;if(!ME)return loginUI();if(!ME.role)return pendingUI();if(!S.branches.length)return`<div class="card"><p>لا توجد فروع مرتبطة بحسابك. تواصل مع المدير.</p>${HDR()}</div>`}
  const rv=i=>CALC(br,yr,i).rev;
  const sn=L=>L.map(([g,t,ic,c])=>`<button class="sn${pg===g?' on':''}" style="--c:${c}" data-go="${g}"><span>${ic}</span>${t}</button>`).join('');
- return`<header class="top"><input class="co" data-b="co" value="${esc(S.company)}" aria-label="اسم الشركة"${SBON&&ME.role!=='admin'?' readonly':''}><div class="topL"><div class="tools"><span class="btn clk" id="clk">🕒 ${clkTxt()}</span><button class="btn" data-act="xlAll" title="تصدير كل الأقسام Excel">📤 تصدير Excel</button><select class="btn" data-b="yr" aria-label="السنة">${Array.from({length:12},(_,k)=>2024+k).map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select>${HDR()}</div><nav class="tabs intop">${S.branches.map((b,i)=>`<button class="tab${b===br?' on':''}" style="--c:${BCOL[i%6]}" data-br="${esc(b)}">${esc(b)}</button>`).join('')}${TABX()}<button class="tab homeb" data-go="home">🏠 الرئيسية</button></nav></div></header>
+ return`<header class="top"><input class="co" data-b="co" value="${esc(S.company)}" aria-label="اسم الشركة"${SBON&&ME.role!=='admin'?' readonly':''}><div class="topL"><div class="tools"><span class="zm"><button class="btn" data-act="zoomOut" title="تصغير">🔍－</button><button class="btn" data-act="zoom0" title="الحجم العادي">${Math.round(ZOOM*100)}%</button><button class="btn" data-act="zoomIn" title="تكبير">🔍＋</button></span>${SBON&&ME&&!RO?`<button class="btn svh${DIRTY?' dirty':''}" id="svh" data-act="saveAll" title="حفظ">💾 حفظ</button>`:''}<span class="btn clk" id="clk">🕒 ${clkTxt()}</span><button class="btn" data-act="xlAll" title="تصدير كل الأقسام Excel">📤 تصدير Excel</button><select class="btn" data-b="yr" aria-label="السنة">${Array.from({length:12},(_,k)=>2024+k).map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select>${HDR()}</div><nav class="tabs intop">${S.branches.map((b,i)=>`<button class="tab${b===br?' on':''}" style="--c:${BCOL[i%6]}" data-br="${esc(b)}">${esc(b)}</button>`).join('')}${TABX()}<button class="tab homeb" data-go="home">🏠 الرئيسية</button></nav></div></header>
  <div class="lay"><aside class="side"><button class="homebig${pg==='home'?' on':''}" data-go="home">🏠 الرئيسية</button><h3 class="mh mh1">🛠 القوائم التشغيلية</h3><div class="sg">${sn(NAVX().filter(x=>OPSN.includes(x[0])))}</div><h3>📅 الشهور</h3><div class="sg sm">${AR.map((n,i)=>`<button class="mb${i===mi?' on':''}" style="--h:${i*30}" data-mo="${i}"><span>${n}</span><small>${V(rv(i)>0?kf(rv(i)):'—')}</small></button>`).join('')}</div></aside><main>${PAGES[pg]()}<p class="note">${esc(msg)||(SBON?'البيانات محفوظة على السيرفر وتظهر لكل مستخدم حسب صلاحيته.':'البيانات تُحفظ في هذا المتصفح فقط.')}</p>${diagTxt?`<pre class="alert" style="white-space:pre-wrap">${esc(diagTxt)}</pre>`:''}</main><aside class="side side2"><h3 class="mh mh2">📊 قوائم التحليل</h3><div class="sg">${sn(NAVX().filter(x=>!OPSN.includes(x[0])))}</div></aside></div>`;
 }
 const app=$('#root');
+let ZOOM=1;try{ZOOM=+localStorage.getItem('twistino-zoom')||1}catch(e){}
+function setZoom(z){ZOOM=Math.min(1.6,Math.max(.6,Math.round(z*10)/10));document.body.style.zoom=ZOOM===1?'':ZOOM;try{localStorage.setItem('twistino-zoom',ZOOM)}catch(e){}}
+setZoom(ZOOM);
 let dq=[],draft=null;
 /* نفضل في نفس المكان: بعد أي render بنرجّع السكرول (الصفحة والجداول اللي بتتحرك بالعرض)، وبنحفظ المكان عشان يرجع بعد التحديث */
 const POSK='twistino-pos';let lastView='',pendingY=null;
@@ -649,6 +680,7 @@ function render(){
  app.innerHTML=build()+(SBON&&ME&&S&&ME.role&&!RO?saveBarH():'');lockUI();
  if(same){app.querySelectorAll('.scroll,.side,.sg').forEach((e,i)=>{if(xs[i])e.scrollLeft=xs[i]});if(Math.abs(scrollY-y)>1)scrollTo(0,y)}
  else if(lastView&&!loading)scrollTo(0,0);
+ if(!same&&innerWidth<=860){const o=app.querySelector('.sm .mb.on');if(o)try{o.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}}
  if(!loading&&ME&&S){lastView=view;if(pendingY!=null){const py=pendingY;pendingY=null;requestAnimationFrame(()=>scrollTo(0,py))}savePos()}
 }
 {let st=null;addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(savePos,300)},{passive:true})}
@@ -920,6 +952,7 @@ function advance(){draft=dq.length?dq.shift():null}
 async function saveSrc(src){if(!src||!src.f)return null;if(src.id)return src.id;try{const id='f'+uid();await FS.put(id,src.f);src.id=id}catch(e){src.id=null}return src.id}
 async function act(s){
  const a0=s.split(':')[0];
+ if(a0==='zoomIn'||a0==='zoomOut'||a0==='zoom0'){setZoom(a0==='zoom0'?1:ZOOM+(a0==='zoomIn'?.1:-.1));return render()}
  if(a0==='login')return doLogin();
  if(a0==='forgot')return doForgot();
  if(a0==='setNewPw')return doNewPw();
@@ -1173,7 +1206,13 @@ async function doRefresh(quiet){
 function scheduleSync(){if(RO||!SBON)return;syncMsg='⏳ جارٍ الحفظ…';updSync();clearTimeout(syncT);syncT=setTimeout(syncNow,700)}
 function updSync(){const e=document.getElementById('syncst');if(e)e.textContent=DIRTY&&!RO?'● تعديلات غير محفوظة':syncMsg}
 const saveBarH=()=>`<div id="savebar"${DIRTY&&!saving?' class="on"':''}><span>✏ عندك تعديلات لسه ماتحفظتش</span>${SAVEERR?`<span class="serr">⚠ ${esc(SAVEERR)}</span>`:''}<button class="sv" data-act="saveAll">💾 حفظ</button><button class="ud" data-act="undoAll">↩ تراجع عن التعديلات</button></div>`;
-function updSave(){const e=document.getElementById('savebar');if(e)e.classList.toggle('on',DIRTY&&!saving);updSync()}
+function updSave(){const e=document.getElementById('savebar');if(e)e.classList.toggle('on',DIRTY&&!saving);const h=document.getElementById('svh');if(h)h.classList.toggle('dirty',DIRTY);updSync()}
+/* احتياط: لو حاجة اتغيرت ومحدش علّم إنها اتغيرت، الزرار يظهر برضه */
+const _snS=new Map(),_rep=(k,v)=>k&&k[0]==='_'?undefined:v,_strip=s=>{if(s===undefined)return s;let r=_snS.get(s);if(r===undefined){try{r=JSON.stringify(JSON.parse(s),_rep)}catch(e){r=s}_snS.set(s,r)}return r};
+function realDirty(){if(!SBON||RO||!ME||!S||!S.mo)return false;const E0=_strip(EMPTY),E1=JSON.stringify({...mk(),pay:[],adv:[]});
+ for(const k of Object.keys(S.mo)){const[b]=k.split('|');if(!BID[b])continue;const js=JSON.stringify(S.mo[k],_rep);if(_strip(SNAP[k])===js)continue;if(SNAP[k]===undefined&&(js===E0||js===E1))continue;return true}
+ for(const b of S.branches){const id=BID[b];if(!id)continue;const ik='i|'+id,js=JSON.stringify(IT(b),_rep);if(_strip(SNAP[ik])!==js&&!(SNAP[ik]===undefined&&js==='[]'))return true}return false}
+setInterval(()=>{try{if(!DIRTY&&!saving&&!syncing&&realDirty()){DIRTY=true;updSave()}}catch(e){}},1500);
 async function saveAll(){
  if(!SBON||RO||saving||!DIRTY)return;
  saving=true;syncMsg='⏳ جارٍ الحفظ…';updSave();
