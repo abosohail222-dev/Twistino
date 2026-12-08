@@ -20,7 +20,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo','Segoe UI',Tahoma,sans-serif;line-height:1.6}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
-.wrap{max-width:1280px;margin:0 auto;padding:14px}
+.wrap{max-width:1280px;margin:0 auto;padding:14px}html.zfull .wrap{max-width:none;padding:10px 12px}
 .top{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:24px;padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;box-shadow:0 12px 30px rgba(60,30,140,.28)}
 .co{background:transparent;border:0;border-bottom:2px dashed rgba(255,255,255,.5);color:#fff;font-size:clamp(1.4rem,3vw,2.1rem);font-weight:800;width:min(420px,100%)}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
@@ -668,7 +668,7 @@ function build(){
 }
 const app=$('#root');
 let ZOOM=1;try{ZOOM=+localStorage.getItem('twistino-zoom')||1}catch(e){}
-function setZoom(z){ZOOM=Math.min(1.6,Math.max(.6,Math.round(z*10)/10));document.body.style.zoom=ZOOM===1?'':ZOOM;try{localStorage.setItem('twistino-zoom',ZOOM)}catch(e){}}
+function setZoom(z){ZOOM=Math.min(1.6,Math.max(.6,Math.round(z*10)/10));document.body.style.zoom=ZOOM===1?'':ZOOM;document.documentElement.classList.toggle('zfull',ZOOM<1);try{localStorage.setItem('twistino-zoom',ZOOM)}catch(e){}}
 setZoom(ZOOM);
 let dq=[],draft=null;
 /* نفضل في نفس المكان: بعد أي render بنرجّع السكرول (الصفحة والجداول اللي بتتحرك بالعرض)، وبنحفظ المكان عشان يرجع بعد التحديث */
