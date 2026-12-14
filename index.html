@@ -661,6 +661,13 @@ function pgLia(){
   mv=`<div class="card"><h3>💳 المدفوعات والحركات – ${AR[mi]} ${yr}</h3><datalist id="lbList">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${TB(h,rows||'<tr><td colspan="9">مفيش حركات الشهر ده.</td></tr>')}<div class="fm">${btn('addLb:p-s','＋ سداد لمورد / دفعة مقدمة')} ${btn('addLb:p-c','＋ سداد لدائن')} ${btn('addLb:l-c','＋ إثبات التزام لدائن')} ${btn('addLb:o-s','＋ رصيد أول')}</div></div>`}
  return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
+let LASTMOD=null;
+const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
+function updTxt(){if(!LASTMOD)return'⬇️ آخر تحديث';const s=Math.max(0,(Date.now()-LASTMOD)/1000|0),d=new Date(LASTMOD).toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'})===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});const r=s<60?'دلوقتي':s<3600?`منذ ${s/60|0} د`:s<86400?`منذ ${s/3600|0} س`:(n=>`منذ ${n} ${n===1?'يوم':n<11?'أيام':'يوم'}`)(s/86400|0);return`⬇️ آخر تحديث ${d?updAt(LASTMOD)+' · ':''}${r}`}
+function updTitle(){return LASTMOD?'آخر نسخة اتنشرت من الداشبورد: '+new Date(LASTMOD).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})+'. اضغط عشان تجيب آخر نسخة.':'اضغط عشان تجيب آخر نسخة من الداشبورد.'}
+function paintUpd(){const e=document.getElementById('updb');if(e){e.textContent=updTxt();e.title=updTitle()}}
+async function getLastMod(){if(!location.protocol.startsWith('http'))return;try{const r=await fetch('./index.html?v='+Date.now(),{method:'HEAD',cache:'no-store'});const h=r.headers.get('last-modified'),t=h?Date.parse(h):NaN;if(!isNaN(t)){LASTMOD=t;paintUpd()}}catch(e){}}
+getLastMod();setInterval(paintUpd,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')getLastMod()});
 async function appUpd(){
  if(DIRTY&&!confirm('فيه تعديلات مش محفوظة هتضيع لو حدّثت. تكمل؟'))return;
  msg='⏳ بنجيب آخر نسخة من السيرفر…';render();
@@ -1324,7 +1331,7 @@ function lockUI(){
  app.querySelectorAll('input[type=file]').forEach(f=>{(f.closest('label')||f).remove()});
  app.querySelectorAll('.wr').forEach(el=>el.remove());
 }
-const HDR=()=>SBON&&ME?`<span class="btn" id="syncst">${esc(RO?'عرض فقط':DIRTY?'● تعديلات غير محفوظة':syncMsg||'✔ محفوظ')}</span><button class="btn" data-act="refresh" title="تحديث البيانات">🔄</button><button class="btn" data-act="appUpd" title="جيب آخر نسخة من الداشبورد من السيرفر">🆕 آخر تحديث</button><span class="btn">${esc(ME.full_name||ME.email)} · ${ROLEN[ME.role]}</span><button class="btn" data-act="logout">خروج</button>`:`<button class="btn" data-act="seed">بيانات تجريبية</button><button class="btn" data-act="clear">مسح البيانات</button>`;
+const HDR=()=>SBON&&ME?`<span class="btn" id="syncst">${esc(RO?'عرض فقط':DIRTY?'● تعديلات غير محفوظة':syncMsg||'✔ محفوظ')}</span><button class="btn" data-act="refresh" title="تحديث البيانات">🔄</button><button class="btn" id="updb" data-act="appUpd" title="${esc(updTitle())}">${updTxt()}</button><span class="btn">${esc(ME.full_name||ME.email)} · ${ROLEN[ME.role]}</span><button class="btn" data-act="logout">خروج</button>`:`<button class="btn" data-act="seed">بيانات تجريبية</button><button class="btn" data-act="clear">مسح البيانات</button>`;
 function TABX(){
  const allB=(!SBON||ME.role!=='manager')?`<button class="tab${br===ALL?' on':''}" style="--c:#7a4f2e" data-br="${ALL}">كل الفروع</button>`:'';
  const adm=!SBON||ME.role==='admin';
