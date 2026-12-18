@@ -158,7 +158,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #savebar{position:fixed;inset-inline:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));margin:auto;width:max-content;max-width:94vw;z-index:50;display:none;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:#fff8e1;border:3px solid #f08c00;color:#5c3b00;border-radius:18px;padding:10px 16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #savebar.on{display:flex}
 .btn.svh{opacity:.55}.btn.svh.dirty{opacity:1;background:#2f9e44;border-color:#fff;font-weight:900;animation:svp 1.6s infinite}@keyframes svp{50%{box-shadow:0 0 0 5px rgba(47,158,68,.35)}}
-.zm{display:inline-flex;gap:4px}.zm .btn{padding:6px 10px}
+.btn.verb{font-size:.8rem}.btn.verb.newv{background:#2f9e44;color:#fff;font-weight:900;animation:vpulse 1.6s infinite}@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(47,158,68,.7)}50%{box-shadow:0 0 0 8px rgba(47,158,68,0)}}.zm{display:inline-flex;gap:4px}.zm .btn{padding:6px 10px}
 #savebar .serr{flex-basis:100%;text-align:center;color:#c92a2a;background:#fff5f5;border-radius:10px;padding:6px 10px;font-size:.95rem}
 #savebar .sv{background:linear-gradient(135deg,#2f9e44,#087f5b);color:#fff;border:0;border-radius:12px;padding:10px 22px;font:inherit;font-weight:900;font-size:1.05rem;cursor:pointer}
 #savebar .ud{background:#fff;color:#c92a2a;border:2px solid #c92a2a;border-radius:12px;padding:8px 16px;font:inherit;font-weight:800;cursor:pointer}
@@ -714,11 +714,14 @@ function pgLia(){
   mv=`<div class="card"><h3>💳 المدفوعات والحركات – ${AR[mi]} ${yr}</h3><datalist id="lbList">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${TB(h,rows||'<tr><td colspan="9">مفيش حركات الشهر ده.</td></tr>')}<div class="fm">${btn('addLb:p-s','＋ سداد لمورد / دفعة مقدمة')} ${btn('addLb:p-c','＋ سداد لدائن')} ${btn('addLb:l-c','＋ إثبات التزام لدائن')} ${btn('addLb:o-s','＋ رصيد أول')}</div></div>`}
  return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
-let LASTMOD=null;
+// نسخة الداشبورد (زي كفيدة): مع كل رفع على main زوّد v وحدّث at هنا وفي version.json بنفس القيم
+const APPV={v:'v1',at:'2026-12-18T22:42:12Z'};let NEWV=null,LASTMOD=null;
 const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
-function updTxt(){if(!LASTMOD)return'⬇️ آخر تحديث';const s=Math.max(0,(Date.now()-LASTMOD)/1000|0),d=new Date(LASTMOD).toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'})===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});const r=s<60?'دلوقتي':s<3600?`منذ ${s/60|0} د`:s<86400?`منذ ${s/3600|0} س`:(n=>`منذ ${n} ${n===1?'يوم':n<11?'أيام':'يوم'}`)(s/86400|0);return`⬇️ آخر تحديث ${d?updAt(LASTMOD)+' · ':''}${r}`}
-function updTitle(){return LASTMOD?'آخر نسخة اتنشرت من الداشبورد: '+new Date(LASTMOD).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})+'. اضغط عشان تجيب آخر نسخة.':'اضغط عشان تجيب آخر نسخة من الداشبورد.'}
-function paintUpd(){const e=document.getElementById('updb');if(e){e.textContent=updTxt();e.title=updTitle()}}
+const appT=()=>{const t=Date.parse(APPV.at);return isNaN(t)?LASTMOD:t};
+function agoTxt(T){const s=Math.max(0,(Date.now()-T)/1000|0);if(s<60)return'دلوقتي';const m=s/60|0;if(m<60)return m===1?'منذ دقيقة':m===2?'منذ دقيقتين':m<11?`منذ ${m} دقائق`:`منذ ${m} دقيقة`;const h=s/3600|0;if(h<24)return h===1?'منذ ساعة':h===2?'منذ ساعتين':h<11?`منذ ${h} ساعات`:`منذ ${h} ساعة`;const d=s/86400|0;return d===1?'منذ يوم':d===2?'منذ يومين':d<11?`منذ ${d} أيام`:`منذ ${d} يوم`}
+function updTxt(){if(NEWV)return`🆕 فيه تحديث جديد${NEWV.v?' ('+NEWV.v+')':''} — دوس هنا`;const T=appT();if(!T)return'🧩 آخر تحديث للداشبورد';const d=new Date(T).toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'})===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});return`🧩 آخر تحديث للداشبورد: ${d?updAt(T)+' · ':''}${agoTxt(T)} · ${APPV.v}`}
+function updTitle(){if(NEWV)return'فيه نسخة أحدث من الداشبورد، دوس عشان تحمّلها.';const T=appT();return T?'آخر نسخة اتنشرت من الداشبورد: '+new Date(T).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})+' ('+APPV.v+'). الداشبورد بيحدّث نفسه لوحده، وتقدر تدوس هنا تجيب آخر نسخة.':'دوس عشان تجيب آخر نسخة من الداشبورد.'}
+function paintUpd(){const e=document.getElementById('updb');if(e){e.textContent=updTxt();e.title=updTitle();e.classList.toggle('newv',!!NEWV)}}
 async function getLastMod(){if(!location.protocol.startsWith('http'))return;try{const r=await fetch('./index.html?v='+Date.now(),{method:'HEAD',cache:'no-store'});const h=r.headers.get('last-modified'),t=h?Date.parse(h):NaN;if(!isNaN(t)){LASTMOD=t;paintUpd()}}catch(e){}}
 getLastMod();setInterval(paintUpd,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')getLastMod()});
 async function appUpd(){
@@ -766,7 +769,7 @@ function build(){
  if(SBON){if(RECOV)return recUI();if(loading)return`<div class="card"><p>⏳ جارٍ التحميل…</p></div>`;if(!ME)return loginUI();if(!ME.role)return pendingUI();if(!S.branches.length)return`<div class="card"><p>لا توجد فروع مرتبطة بحسابك. تواصل مع المدير.</p>${HDR()}</div>`}
  const rv=i=>CALC(br,yr,i).rev;
  const sn=L=>L.map(([g,t,ic,c])=>`<button class="sn${pg===g?' on':''}" style="--c:${c}" data-go="${g}"><span>${ic}</span>${t}</button>`).join('');
- return`<header class="top"><input class="co" data-b="co" value="${esc(S.company)}" aria-label="اسم الشركة"${SBON&&ME.role!=='admin'?' readonly':''}><div class="topL"><div class="tools"><span class="zm"><button class="btn" data-act="zoomOut" title="تصغير">🔍－</button><button class="btn" data-act="zoom0" title="الحجم العادي">${Math.round(ZOOM*100)}%</button><button class="btn" data-act="zoomIn" title="تكبير">🔍＋</button></span>${SBON&&ME&&!RO?`<button class="btn svh${DIRTY?' dirty':''}" id="svh" data-act="saveAll" title="حفظ">💾 حفظ</button>`:''}<span class="btn clk" id="clk">🕒 ${clkTxt()}</span><button class="btn" data-act="xlAll" title="تصدير كل الأقسام Excel">📤 تصدير Excel</button><select class="btn" data-b="yr" aria-label="السنة">${Array.from({length:12},(_,k)=>2024+k).map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select>${HDR()}</div><nav class="tabs intop">${S.branches.map((b,i)=>`<button class="tab${b===br?' on':''}" style="--c:${BCOL[i%6]}" data-br="${esc(b)}">${esc(b)}</button>`).join('')}${TABX()}<button class="tab homeb" data-go="home">🏠 الرئيسية</button></nav></div></header>
+ return`<header class="top"><input class="co" data-b="co" value="${esc(S.company)}" aria-label="اسم الشركة"${SBON&&ME.role!=='admin'?' readonly':''}><div class="topL"><div class="tools"><span class="zm"><button class="btn" data-act="zoomOut" title="تصغير">🔍－</button><button class="btn" data-act="zoom0" title="الحجم العادي">${Math.round(ZOOM*100)}%</button><button class="btn" data-act="zoomIn" title="تكبير">🔍＋</button></span>${SBON&&ME&&!RO?`<button class="btn svh${DIRTY?' dirty':''}" id="svh" data-act="saveAll" title="حفظ">💾 حفظ</button>`:''}<span class="btn clk" id="clk">🕒 ${clkTxt()}</span><button class="btn verb${NEWV?' newv':''}" id="updb" data-act="appUpd" title="${esc(updTitle())}">${updTxt()}</button><button class="btn" data-act="xlAll" title="تصدير كل الأقسام Excel">📤 تصدير Excel</button><select class="btn" data-b="yr" aria-label="السنة">${Array.from({length:12},(_,k)=>2024+k).map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select>${HDR()}</div><nav class="tabs intop">${S.branches.map((b,i)=>`<button class="tab${b===br?' on':''}" style="--c:${BCOL[i%6]}" data-br="${esc(b)}">${esc(b)}</button>`).join('')}${TABX()}<button class="tab homeb" data-go="home">🏠 الرئيسية</button></nav></div></header>
  <div class="lay"><aside class="side"><button class="homebig${pg==='home'?' on':''}" data-go="home">🏠 الرئيسية</button><h3 class="mh mh1">🛠 القوائم التشغيلية</h3><div class="sg">${sn(NAVX().filter(x=>OPSN.includes(x[0])))}</div><h3 class="mh mh3">👔 الموارد البشرية</h3><div class="sg">${sn(NAVX().filter(x=>HRN.includes(x[0])))}</div><h3>📅 الشهور</h3><div class="sg sm">${AR.map((n,i)=>`<button class="mb${i===mi?' on':''}" style="--h:${i*30}" data-mo="${i}"><span>${n}</span><small>${V(rv(i)>0?kf(rv(i)):'—')}</small></button>`).join('')}</div></aside><main>${PAGES[pg]()}${pg==='exp'?crDL():''}<p class="note">${esc(msg)||(SBON?'البيانات محفوظة على السيرفر وتظهر لكل مستخدم حسب صلاحيته.':'البيانات تُحفظ في هذا المتصفح فقط.')}</p>${diagTxt?`<pre class="alert" style="white-space:pre-wrap">${esc(diagTxt)}</pre>`:''}</main><aside class="side side2"><h3 class="mh mh2">📊 قوائم التحليل</h3><div class="sg">${sn(NAVX().filter(x=>!OPSN.includes(x[0])&&!HRN.includes(x[0])))}</div></aside></div>`;
 }
 const app=$('#root');
@@ -1395,7 +1398,7 @@ function lockUI(){
  app.querySelectorAll('input[type=file]').forEach(f=>{(f.closest('label')||f).remove()});
  app.querySelectorAll('.wr').forEach(el=>el.remove());
 }
-const HDR=()=>SBON&&ME?`<span class="btn" id="syncst">${esc(RO?'عرض فقط':DIRTY?'● تعديلات غير محفوظة':syncMsg||'✔ محفوظ')}</span><button class="btn" data-act="refresh" title="تحديث البيانات">🔄</button><button class="btn" id="updb" data-act="appUpd" title="${esc(updTitle())}">${updTxt()}</button><span class="btn">${esc(ME.full_name||ME.email)} · ${ROLEN[ME.role]}</span><button class="btn" data-act="logout">خروج</button>`:`<button class="btn" data-act="seed">بيانات تجريبية</button><button class="btn" data-act="clear">مسح البيانات</button>`;
+const HDR=()=>SBON&&ME?`<span class="btn" id="syncst">${esc(RO?'عرض فقط':DIRTY?'● تعديلات غير محفوظة':syncMsg||'✔ محفوظ')}</span><button class="btn" data-act="refresh" title="تحديث البيانات">🔄</button><span class="btn">${esc(ME.full_name||ME.email)} · ${ROLEN[ME.role]}</span><button class="btn" data-act="logout">خروج</button>`:`<button class="btn" data-act="seed">بيانات تجريبية</button><button class="btn" data-act="clear">مسح البيانات</button>`;
 function TABX(){
  const allB=(!SBON||ME.role!=='manager')?`<button class="tab${br===ALL?' on':''}" style="--c:#7a4f2e" data-br="${ALL}">كل الفروع</button>`:'';
  const adm=!SBON||ME.role==='admin';
@@ -1489,17 +1492,21 @@ if(location.protocol.startsWith('http')){
  const pageSig=()=>fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>t?t.length+':'+[...t].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,0):null).catch(()=>null);
  let baseSig=null,checking=false;
  const busyNow=()=>document.getElementById('cropov')||Date.now()-CAMT<180000||DIRTY||saving||SCAN||draft||document.querySelector('.prog,input:focus,textarea:focus,select:focus');
+ const verJ=()=>fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
  const checkUpd=async()=>{
   if(checking)return;checking=true;
   try{
-   const sig=await pageSig();if(!sig)return;
-   if(!baseSig){baseSig=sig;return}
-   if(sig===baseSig)return;
-   if(!busyNow())return location.reload();
-   if(!document.getElementById('updbar')){const b=document.createElement('div');b.id='updbar';b.innerHTML='🔄 فيه تحديث جديد. احفظ شغلك وبعدين <button class="back" onclick="location.reload()">حدّث</button>';document.body.appendChild(b)}
+   let nv=null;const j=await verJ();
+   if(j&&j.at&&Date.parse(j.at)>Date.parse(APPV.at))nv=j;
+   else{const sig=await pageSig();if(!sig)return;if(!baseSig){baseSig=sig;return}if(sig!==baseSig)nv={v:j&&j.v&&j.v!==APPV.v?j.v:''}}
+   if(!nv)return;
+   const rk='twistino-rl:'+(nv.at||nv.v||'sig');let tried=false;try{tried=sessionStorage.getItem(rk)==='1'}catch(e){}
+   if(!busyNow()&&!tried){try{sessionStorage.setItem(rk,'1')}catch(e){}return appUpd()}
+   const was=!!NEWV;NEWV=nv;paintUpd();
+   if(!was&&!document.getElementById('updbar')){const b=document.createElement('div');b.id='updbar';b.innerHTML=`🆕 نزل تحديث جديد للداشبورد${nv.v?' ('+esc(nv.v)+')':''}. احفظ شغلك وبعدين <button class="back" onclick="appUpd()">حدّث</button> أو دوس الزرار الأخضر فوق`;document.body.appendChild(b)}
   }finally{checking=false}
  };
- checkUpd();setInterval(checkUpd,10*60*1000);
+ checkUpd();setInterval(checkUpd,5*60*1000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpd()});
 }
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
