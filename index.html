@@ -603,7 +603,7 @@ function incOf(m,keys){
 function incList(){const m=CALC(br,yr,mi);return{L:incOf(m),R:m.rev}}
 /* ---------- كشوف شركات التوصيل (منقولة من Cavida) ---------- */
 let DLP=null;
-const _dn=v=>{if(typeof v==='number'&&v>30000&&v<80000)return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);const t=String(v==null?'':v).trim();let m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);if(m)return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;m=t.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);if(m)return`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;return''};
+const _dn=v=>{if(typeof v==='number'&&v>30000&&v<80000)return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);const t=String(v==null?'':v).trim();let m=t.match(/^(20\d{2})(\d{2})(\d{2})$/);if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31)return`${m[1]}-${m[2]}-${m[3]}`;m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);if(m)return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;m=t.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);if(m)return`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;return''};
 const _n0=v=>{const x=+String(v==null?'':v).replace(/,/g,'');return isFinite(x)?x:0};
 function dlKeeta(wb){
  const ws=wb.Sheets['ملخص بيانات الفوترة'];if(!ws)return null;
@@ -627,19 +627,33 @@ function dlGeneric(wb){
    if(ni<0||si<0)continue;
    const ci=H.findIndex(c=>RD.test(c)),rows={};let got=0;
    A.slice(h+1).forEach(r=>{if(!r||/إجمالي|المجموع|total/i.test(String(r[0]||'')))return;const sl=_n0(r[si]),nt=_n0(r[ni]);if(!sl&&!nt)return;const d=(ci>=0?_dn(r[ci]):'')||'';const o=rows[d]||(rows[d]={s:0,c:0});o.s+=sl;o.c+=sl-nt;got++});
-   if(got)return{k:'',store:'',rows,est:true,type:'قراءة تقديرية من ورقة «'+sn+'»'};
+   if(got){const ks=Object.keys(rows),dt=ks.length&&!ks.includes('');return{k:'',store:'',rows,est:!dt,type:(dt?'قراءة يومية من ورقة «':'قراءة تقديرية من ورقة «')+sn+'»'+(dt?' — راجع الأرقام قبل الاعتماد':'')}}
   }
  }
  return{k:'',store:'',rows:{},est:true,type:'لم أتعرف على تنسيق الكشف'};
 }
+function dlDaily(wb){
+ for(const sn of wb.SheetNames){
+  const A=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+  for(let h=0;h<Math.min(A.length,12);h++){
+   const H=(A[h]||[]).map(c=>String(c||'').trim()),ci=H.findIndex(c=>/^(اليوم|التاريخ|تاريخ.*|date|day)$/i.test(c)),si=H.findIndex(c=>/^(إجمالي )?المبيعات|^(gross )?sales$/i.test(c)),ti=H.indexOf('اسم المتجر');
+   if(ci<0||si<0)continue;
+   const rows={};let store='';
+   A.slice(h+1).forEach(r=>{const d=r&&_dn(r[ci]);if(!d)return;const o=rows[d]||(rows[d]={s:0,c:0});o.s+=_n0(r[si]);if(ti>=0&&!store&&r[ti])store=String(r[ti])});
+   if(Object.keys(rows).length)return{k:'',store,rows,est:false,noc:true,type:'تقرير مبيعات يومي من ورقة «'+sn+'» (مبيعات بس من غير عمولات)'};
+  }
+ }
+ return null;
+}
+function dlFix(wb){wb.SheetNames.forEach(n=>{const ws=wb.Sheets[n];let R=0,C=0,any=0;Object.keys(ws).forEach(a=>{if(a[0]==='!')return;const c=XLSX.utils.decode_cell(a);if(c.r>R)R=c.r;if(c.c>C)C=c.c;any=1});if(any)ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:R,c:C}})})}
 function dlParse(wb,fn){
- const r=dlKeeta(wb)||dlGeneric(wb);r.fn=fn;
+ dlFix(wb);let r=dlKeeta(wb);if(!r){const g=dlGeneric(wb);r=g.est?(dlDaily(wb)||g):g}r.fn=fn;
  if(!r.k){r.k=/jahez|جاهز/i.test(fn)?'jz':/hunger|هنقر|هنجر/i.test(fn)?'hs':/ninja|نينجا/i.test(fn)?'nj':/keeta|كيتا/i.test(fn)?'kt':''}
  return r;
 }
 const _r2=x=>Math.round(x*100)/100;
 function dlSums(rows){const T={s:0,c:0},mm={};Object.entries(rows).forEach(([d,o])=>{T.s+=o.s;T.c+=o.c;if(d){const k=d.slice(0,7);mm[k]=(mm[k]||0)+1}});return{s:_r2(T.s),c:_r2(T.c),mm,ds:Object.keys(rows).filter(Boolean).sort()}}
-function dlCard(M){
+function dlCard(M,onS){
  if(!M||RO)return'';
  const done=DL.map(([k,n,c])=>{const D=(M.dd||{})[k];if(!D)return'';const ds=Object.keys(D).sort(),sl=_r2(ds.reduce((a,d)=>a+D[d].s,0)),cs=_r2(ds.reduce((a,d)=>a+D[d].c,0));return`<tr><td>${n}</td><td>${ds.length} يوم (${ds[0]} → ${ds[ds.length-1]})</td><td>${V(money(sl))}</td><td>${V(money(cs))}</td><td><button class="del" data-act="dlDel:${k}">🗑</button></td></tr>`}).join('');
  let p='';
@@ -648,19 +662,19 @@ function dlCard(M){
   const ms=Object.entries(T.mm).map(([k,c])=>{const[y,m]=k.split('-');return`${AR[+m-1]} ${y} (${c} يوم)`}).join('، ');
   p=`<div class="card" style="border:2px dashed var(--accent)"><h3>🔎 مراجعة الكشف: ${esc(DLP.fn)}</h3><p class="hint">${esc(DLP.type)}${DLP.store?' · المتجر: <b>'+esc(DLP.store)+'</b>':''}${DLP.est?' — راجع الأرقام وعدّلها قبل الاعتماد.':''}</p><div class="fm"><label>الشركة<b style="color:${(DL.find(x=>x[0]===DLP.k)||[])[2]}">${(DL.find(x=>x[0]===DLP.k)||[])[1]||''}</b><input type="hidden" id="dlk" value="${DLP.k}"></label>`
   +(DLP.est?`<label>إجمالي المبيعات<input id="dls" type="number" step="any" value="${T.s}"></label><label>العمولات والرسوم<input id="dlc" type="number" step="any" value="${T.c}"></label>${undated||!n?`<label>التاريخ (يوم من الشهر المطلوب)<input id="dld" type="date" value="${yr}-${String(mi+1).padStart(2,'0')}-01"></label>`:''}`
-  :`<p>الفترة: <b>${T.ds[0]} → ${T.ds[n-1]}</b> (${n} يوم) — يُوزَّع على: ${ms}</p><p>إجمالي المبيعات: <b>${money(T.s)}</b> · العمولات والرسوم: <b>${money(T.c)}</b> (${T.s?(T.c/T.s*100).toFixed(1):0}%) · الصافي: <b>${money(T.s-T.c)}</b></p>`)
+  :`<p>الفترة: <b>${T.ds[0]} → ${T.ds[n-1]}</b> (${n} يوم) — يُوزَّع على: ${ms}</p><p>إجمالي المبيعات: <b>${money(T.s)}</b>${DLP.noc?' · الملف ده فيه مبيعات بس، فالعمولات والرسوم المسجلة قبل كده مش هتتغير':` · العمولات والرسوم: <b>${money(T.c)}</b> (${T.s?(T.c/T.s*100).toFixed(1):0}%) · الصافي: <b>${money(T.s-T.c)}</b>`}</p>`)
   +`</div><p style="margin-top:8px"><button class="pick" data-act="dlOk">✔ اعتماد</button> <button class="back" data-act="dlNo">إلغاء</button></p></div>`;
  }
- return p+`<div class="card" style="border-top:6px solid #e8590c"><h3>📥 رفع كشوف شركات التوصيل (Excel)</h3><p class="hint">اضغط على زر الشركة وارفع كشفها؛ يُقرأ إجمالي المبيعات كإيراد للشركة، وما يُخصم (عمولة ورسوم وحملات) كمصروف واحد مجمّع. يُوزَّع على الأشهر حسب تاريخ كل يوم، ورفع كشف لنفس الأيام يستبدل القديم. الفرع الحالي: <b>${esc(br)}</b>. لو رفعت كشف لشركة، إيرادها في الشهر ده بيتاخد من الكشف بدل الأرقام اليومية في صفحة تفاصيل المبيعات.</p><div class="dlg">${DL.map(([k,n,c])=>`<label class="dlb" style="--c:${c}"><b>⬆ كشف ${n}</b><small>${(M.dd||{})[k]?Object.keys(M.dd[k]).length+' يوم مرفوع':'لم يُرفع بعد'}</small><input type="file" accept=".xlsx,.xls,.csv" data-dls="${k}" hidden></label>`).join('')}</div>${done?`<div style="margin-top:8px">${TB(TH('الشركة')+TH('الأيام المقروءة','a')+TH('المبيعات','b')+TH('العمولات والرسوم','d')+TH(''),done)}</div>`:''}</div>`;
+ return p+`<div class="card" style="border-top:6px solid #e8590c"><h3>📥 رفع كشوف شركات التوصيل (Excel)</h3><p class="hint">${onS?`ارفع كشف كل شركة والمبيعات بتتوزع على الأيام في عمود الشركة بالجدول تحت (اليوم اللي مش موجود بيتضاف). العمولات والرسوم بتروح لمصروفات التوصيل في قائمة الدخل. رفع كشف لنفس الأيام بيستبدل القديم. الفرع الحالي: <b>${esc(br)}</b>.</p>`:''}<p class="hint"${onS?' hidden':''}>اضغط على زر الشركة وارفع كشفها؛ يُقرأ إجمالي المبيعات كإيراد للشركة، وما يُخصم (عمولة ورسوم وحملات) كمصروف واحد مجمّع. يُوزَّع على الأشهر حسب تاريخ كل يوم، ورفع كشف لنفس الأيام يستبدل القديم. الفرع الحالي: <b>${esc(br)}</b>. لو رفعت كشف لشركة، إيرادها في الشهر ده بيتاخد من الكشف بدل الأرقام اليومية في صفحة تفاصيل المبيعات.</p><div class="dlg">${DL.map(([k,n,c])=>`<label class="dlb" style="--c:${c}"><b>⬆ كشف ${n}</b><small>${(M.dd||{})[k]?Object.keys(M.dd[k]).length+' يوم مرفوع':'لم يُرفع بعد'}</small><input type="file" accept=".xlsx,.xls,.csv" data-dls="${k}" hidden></label>`).join('')}</div>${done?`<div style="margin-top:8px">${TB(TH('الشركة')+TH('الأيام المقروءة','a')+TH('المبيعات','b')+TH('العمولات والرسوم','d')+TH(''),done)}</div>`:''}</div>`;
 }
 function dlApply(M){
  const k=($('#dlk')||{}).value;if(!k){msg='اختر شركة التوصيل أولاً.';return false}
  let rows=DLP.rows;
  if(DLP.est){const sl=_n0(($('#dls')||{}).value),cs=_n0(($('#dlc')||{}).value),d=($('#dld')||{}).value||Object.keys(rows).find(x=>x)||`${yr}-${String(mi+1).padStart(2,'0')}-01`;rows={[d]:{s:sl,c:cs}}}
  const touched=new Set();
- Object.entries(rows).forEach(([d,o])=>{if(!d)return;const y=+d.slice(0,4),m=+d.slice(5,7)-1,M2=mo(br,y,m);M2.dd=M2.dd||{};M2.dd[k]=M2.dd[k]||{};M2.dd[k][d]={s:_r2(o.s),c:_r2(o.c)};touched.add(y+'|'+m)});
- touched.forEach(t=>{const[y,m]=t.split('|'),M2=mo(br,+y,+m),D=M2.dd[k];M2.dlb=M2.dlb||{};M2.dx=M2.dx||{};M2.dlb[k]=_r2(Object.values(D).reduce((a,o)=>a+o.s,0));M2.dx[k]=_r2(Object.values(D).reduce((a,o)=>a+o.c,0))});
- msg=`تم اعتماد الكشف وتحديث ${touched.size} شهر. تظهر المبيعات كإيراد للشركة، والعمولات في مصروفات التوصيل بقائمة الدخل.`;return true;
+ Object.entries(rows).forEach(([d,o])=>{if(!d)return;const y=+d.slice(0,4),m=+d.slice(5,7)-1,M2=mo(br,y,m);M2.dd=M2.dd||{};M2.dd[k]=M2.dd[k]||{};const old=M2.dd[k][d];M2.dd[k][d]={s:_r2(o.s),c:DLP.noc?(old?old.c:0):_r2(o.c)};touched.add(y+'|'+m)});
+ let nd=0;touched.forEach(t=>{const[y,m]=t.split('|'),M2=mo(br,+y,+m),D=M2.dd[k];let add=0;Object.entries(D).forEach(([d,o])=>{let r=M2.days.find(x=>x.d===d);if(!r){r={d};M2.days.push(r);add=1;nd++}r[k]=_r2(o.s)});if(add)M2.days.sort((a,b)=>String(a.d).localeCompare(String(b.d)));M2.dlb=M2.dlb||{};M2.dx=M2.dx||{};M2.dlb[k]=_r2(Object.values(D).reduce((a,o)=>a+o.s,0));M2.dx[k]=_r2(Object.values(D).reduce((a,o)=>a+o.c,0))});
+ msg=`تم اعتماد الكشف وتحديث ${touched.size} شهر. مبيعات كل يوم اتكتبت في عمود الشركة بتفاصيل المبيعات${nd?` (واتضاف ${nd} يوم مكانوش في الجدول)`:''}، والعمولات في مصروفات التوصيل بقائمة الدخل.`;return true;
 }
 let stA='',stF='',stT='';
 function stmRows(){const all=br===ALL,bs=all?S.branches:[br],f=stF||`${yr}-01`,t=stT||`${yr}-${String(mi+1).padStart(2,'0')}`,[fy,fm]=f.split('-').map(Number),[ty,tm]=t.split('-').map(Number),lo=fy*12+fm-1,hi=ty*12+tm-1,L=[];
@@ -715,7 +729,7 @@ function pgLia(){
  return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
 // نسخة الداشبورد (زي كفيدة): مع كل رفع على main زوّد v وحدّث at هنا وفي version.json بنفس القيم
-const APPV={v:'v1',at:'2026-12-19T09:50:16Z'};let NEWV=null,LASTMOD=null;
+const APPV={v:'v2',at:'2026-12-19T17:40:00Z'};let NEWV=null,LASTMOD=null;
 const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
 const appT=()=>{const t=Date.parse(APPV.at);return isNaN(t)?LASTMOD:t};
 function agoTxt(T){const s=Math.max(0,(Date.now()-T)/1000|0);if(s<60)return'دلوقتي';const m=s/60|0;if(m<60)return m===1?'منذ دقيقة':m===2?'منذ دقيقتين':m<11?`منذ ${m} دقائق`:`منذ ${m} دقيقة`;const h=s/3600|0;if(h<24)return h===1?'منذ ساعة':h===2?'منذ ساعتين':h<11?`منذ ${h} ساعات`:`منذ ${h} ساعة`;const d=s/86400|0;return d===1?'منذ يوم':d===2?'منذ يومين':d<11?`منذ ${d} أيام`:`منذ ${d} يوم`}
@@ -762,7 +776,7 @@ function pgSalesL(){
   return`<tr><td>${IN(`d:${i}:d`,d.d,'date')}</td>${['net','bud','cash'].map(k=>`<td>${IN(`d:${i}:${k}`,d[k])}</td>`).join('')}<td><span class="negw${num(d.act)<0?' neg':''}">${IN(`d:${i}:act`,d.act)}<button class="pm" data-act="negAct:${i}" title="قلب الإشارة (موجب / سالب)">±</button></span></td><td>${f(d1)}</td><td>${f(d2)}</td><td>${f(d1+d2)}</td>${DD.map(([k])=>`<td>${IN(`d:${i}:${k}`,d[k])}</td>`).join('')}<td><button class="del" data-act="delDay:${i}">🗑</button></td></tr>`}).join('');
  const h=TH('التاريخ')+TH('الشبكة بالنظام','a')+TH('الموازنة','c')+TH('الكاش بالنظام','a')+TH('الكاش الفعلي','c')+TH('فرق الشبكة (النظام − الموازنة)','d')+TH('فرق الكاش (النظام − الفعلي)','d')+TH('نتيجة فروقات الشبكة والكاش','e')+DD.map(([k,n])=>TH(n,'b')).join('')+TH('');
  const foot=`<tfoot><tr><td>الإجمالي</td>${['net','bud','cash','act'].map(k=>`<td>${V(fmt(sm(k)))}</td>`).join('')}<td>${f(T1)}</td><td>${f(T2)}</td><td>${f(T1+T2)}</td>${DD.map(([k])=>`<td>${V(fmt(sm(k)))}</td>`).join('')}<td></td></tr></tfoot>`;
- return ph(`📋 تفاصيل المبيعات: ${AR[mi]} ${yr}`,btn('addDay','＋ إضافة يوم')+' '+btn('xlSales','⬇ Excel')+' ')+`<div class="card"><p class="hint">الفرق = القيمة بالنظام − الفعلي (الموجب يعني نقصاً في الفعلي). نتيجة الفروقات = فرق الشبكة + فرق الكاش. إيرادات الشبكة في الرئيسية وقائمة الدخل = إجمالي الموازنة، وإيرادات الكاش = إجمالي الكاش الفعلي. شركات التوصيل تُدخل يدوياً.</p>${TB(h,rows||'<tr><td colspan="13">لا توجد أيام. أضف يوماً.</td></tr>',foot)}</div>`;
+ return ph(`📋 تفاصيل المبيعات: ${AR[mi]} ${yr}`,btn('addDay','＋ إضافة يوم')+' '+btn('xlSales','⬇ Excel')+' ')+dlCard(M,1)+`<div class="card"><p class="hint">الفرق = القيمة بالنظام − الفعلي (الموجب يعني نقصاً في الفعلي). نتيجة الفروقات = فرق الشبكة + فرق الكاش. إيرادات الشبكة في الرئيسية وقائمة الدخل = إجمالي الموازنة، وإيرادات الكاش = إجمالي الكاش الفعلي. شركات التوصيل تُدخل يدوياً أو من رفع كشف الشركة فوق.</p>${TB(h,rows||'<tr><td colspan="13">لا توجد أيام. أضف يوماً.</td></tr>',foot)}</div>`;
 }
 const PAGES={users:pgUsers,log:pgLog,home:pgHome,sales:pgSalesL,exp:pgExp,cash:pgCash,emp:pgEmp,pay:pgPay,adv:pgAdv,ana:pgAna,inc:pgInc,stm:pgStm,lia:pgLia};
 function build(){
