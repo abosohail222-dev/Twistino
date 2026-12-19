@@ -289,7 +289,7 @@ const xl=(name,rows)=>xlm(name,[[AR[mi],rows]]);
 const rSales=M=>{const D=M.days,sm=k=>D.reduce((a,d)=>a+num(d[k]),0),R=[['التاريخ','الشبكة بالنظام','الموازنة','الكاش بالنظام','الكاش الفعلي','فرق الشبكة (النظام − الموازنة)','فرق الكاش (النظام − الفعلي)','نتيجة فروقات الشبكة والكاش','جاهز','هنجرستيشن','كيتا','نينجا']];D.forEach(d=>{const a=num(d.net)-num(d.bud),b=num(d.cash)-num(d.act);R.push([d.d,num(d.net),num(d.bud),num(d.cash),num(d.act),a,b,a+b,num(d.jz),num(d.hs),num(d.kt),num(d.nj)])});if(D.length){const a=sm('net')-sm('bud'),b=sm('cash')-sm('act');R.push(['الإجمالي',sm('net'),sm('bud'),sm('cash'),sm('act'),a,b,a+b,sm('jz'),sm('hs'),sm('kt'),sm('nj')])}return R};
 const rInv=M=>[['التاريخ','رقم الفاتورة','اسم المورد','نوع الفاتورة','الحساب','بفاتورة','أصل الفاتورة (بالضريبة)','المبلغ بدون الضريبة','الضريبة','طريقة الدفع'],...M.inv.map(v=>[v.d,v.no||'',v.sup,v.k==='e'?'مصروف':v.t==='food'?'غذائية':'غير غذائية',v.t==='food'?'':(acN(v)||NOAC),v.hi?'نعم':'لا',num(v.tot),num(v.tot)-num(v.tax),num(v.tax),pmT(v)])];
 const rStk=()=>{let to=0,tp=0,tc=0,tv=0;const rws=IT(br).map(it=>{const s=srow(br,yr,mi,it),ov=s.o*s.P,cv=s.c===undefined?null:s.c*s.P;to+=ov;tp+=s.pv;if(s.v!==null){tv+=s.v;tc+=cv}return[it.n,TYP[it.t][0],it.u,+s.P.toFixed(4),s.o,+ov.toFixed(2),s.p,+s.pv.toFixed(2),s.c===undefined?'':s.c,cv===null?'':+cv.toFixed(2),s.q===null?'':+s.q.toFixed(2),s.v===null?'':+s.v.toFixed(2)]});return [['الصنف','النوع','الوحدة','السعر','الكمية أول المدة','القيمة أول المدة','المشتريات (الكمية)','قيمة المشتريات','الكمية آخر المدة (الجرد)','القيمة آخر المدة','كمية الاستهلاك','قيمة الاستهلاك'],...rws,['الإجمالي','','','','',+to.toFixed(2),'',+tp.toFixed(2),'',+tc.toFixed(2),'',+tv.toFixed(2)]]};
-const rInc=()=>{const{L,R}=incList();return [['البند','المبلغ','النسبة إلى إجمالي الإيراد'],...L.map(r=>r.k==='h'?[r.t,'','']:[r.t,+r.a.toFixed(2),R?+(r.a/R).toFixed(4):''])]};
+const rInc=()=>{const{L,R}=incList();return [['البند','المبلغ','النسبة إلى إجمالي الإيراد','النسبة إلى مبيعات التطبيق'],...L.map(r=>r.k==='h'?[r.t,'','','']:[r.t,+r.a.toFixed(2),R?+(r.a/R).toFixed(4):'',r.sn!=null&&r.s?+(r.a/r.s).toFixed(4):''])]};
 const rBuyI=()=>[['الصنف','النوع','الوحدة','سعر الوحدة','الكمية المشتراة في الشهر','قيمة المشتريات'],...IT(br).map(it=>{const s=srow(br,yr,mi,it);return[it.n,TYP[it.t][0],it.u,+s.P.toFixed(4),s.pq,+s.pv.toFixed(2)]})];
 const rBuyP=M=>{const R=[['التاريخ','رقم الفاتورة','المورد','النوع','الصنف','الكمية','الوحدة','المبلغ','إجمالي الفاتورة بالضريبة','الضريبة','ملاحظة']];M.pur.forEach(v=>{if(v.cost||!v.lines||!v.lines.length)R.push([v.d,v.no||'',v.sup||'',TYP[v.t][0],'','','','',num(v.total),num(v.tax),'تكلفة فقط']);else v.lines.forEach((l,k)=>{const it=IT(br).find(i=>i.id===l.i)||{};R.push([v.d,v.no||'',v.sup||'',TYP[v.t][0],it.n||'',num(l.q),it.u||'',num(l.a),k?'':num(v.total),k?'':num(v.tax),''])})});return R};
 const rMan=M=>{const R=[['القسم','البند','المبلغ'],['الهالك','هالك البن',num(M.wb)],['الهالك','هالك المطبخ',num(M.wk)]];M.ops.forEach(x=>R.push(['المصروفات التشغيلية',x.n,num(x.a)]));M.sal.forEach(x=>R.push(['الرواتب',x.n,num(x.a)]));R.push(['الإهلاك والإطفاء','مصروفات الإهلاك والإطفاء',num(M.dep)]);M.xo.forEach(x=>R.push([x.k==='i'?'إيرادات أخرى':'مصروفات أخرى',x.n||'بند بدون اسم',num(x.a)]));return R};
@@ -592,10 +592,10 @@ function anaSplit(){
  return`<h3 style="color:#14121f;margin:6px 4px">☕🥐 تقسيم المبيعات والتكلفة: ${AR[mi]} ${yr}</h3>${warn}<div class="g2">${CATS.map(box).join('')}</div>${wh}<div class="card"><h3>📊 اختر الشهور السابقة للمقارنة</h3>${picks}</div>${sel.length?CATS.map(tbl).join(''):'<div class="card"><p class="hint">اختر شهراً سابقاً واحداً على الأقل.</p></div>'}`;
 }
 function incOf(m,keys){
- const L=[],h=t=>L.push({k:'h',t}),r=(t,a,inp)=>L.push({k:'r',t,a,inp}),T=(t,a)=>L.push({k:'t',t,a});
+ const L=[],h=t=>L.push({k:'h',t}),r=(t,a,inp,x)=>L.push(Object.assign({k:'r',t,a,inp},x)),T=(t,a)=>L.push({k:'t',t,a});
  h('الإيرادات');r('إيرادات الكاش (الفعلي)',m.cash);r('إيرادات الشبكة (الموازنة)',m.net);DL.forEach(([k,n])=>r('إيرادات '+n,m.dl[k]));T('إجمالي الإيرادات',m.rev);
  h('تكلفة المبيعات (من المصروفات الغذائية)');r('مصروفات غذائية بفاتورة',m.ex.fi);r('مصروفات غذائية بدون فاتورة',m.ex.fn);T('إجمالي تكلفة المبيعات',m.costT);
- h('المصروفات التشغيلية');r(m.hasPay?'الرواتب (من صفحة الرواتب)':'الرواتب',m.opSal,m.hasPay?null:'op:sal');r('الإيجارات',m.opRent,'op:rent');r('المرافق',m.opUtil,'op:util');DL.forEach(([k,n])=>r('مصروفات '+n,m.dx[k],'dx:'+k));T('إجمالي المصروفات التشغيلية',m.opT);
+ h('المصروفات التشغيلية');r(m.hasPay?'الرواتب (من صفحة الرواتب)':'الرواتب',m.opSal,m.hasPay?null:'op:sal');r('الإيجارات',m.opRent,'op:rent');r('المرافق',m.opUtil,'op:util');DL.forEach(([k,n])=>r('مصروفات '+n,m.dx[k],'dx:'+k,{s:m.dl[k],sn:n}));T('إجمالي المصروفات التشغيلية',m.opT);
  h('المصروفات النثرية');{const ac=m.ac||{},ks=keys||acKeys([m]);if(!ks.length)r('مصروفات نثرية',m.nf);else{ks.forEach(k=>r(k,ac[k]||0));if(keys||ac[''])r(NOAC,ac['']||0);T('إجمالي المصروفات النثرية',m.nf)}}
  T('إجمالي المصروفات',m.expAll);T('صافي الدخل',m.ni0);
  return L;
@@ -741,7 +741,7 @@ function pgLia(){
  return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
 // نسخة الداشبورد (زي كفيدة): مع كل رفع على main زوّد v وحدّث at هنا وفي version.json بنفس القيم
-const APPV={v:'v3',at:'2026-12-19T17:33:36Z'};let NEWV=null,LASTMOD=null;
+const APPV={v:'v4',at:'2026-12-19T18:12:00Z'};let NEWV=null,LASTMOD=null;
 const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
 const appT=()=>{const t=Date.parse(APPV.at);return isNaN(t)?LASTMOD:t};
 function agoTxt(T){const s=Math.max(0,(Date.now()-T)/1000|0);if(s<60)return'دلوقتي';const m=s/60|0;if(m<60)return m===1?'منذ دقيقة':m===2?'منذ دقيقتين':m<11?`منذ ${m} دقائق`:`منذ ${m} دقيقة`;const h=s/3600|0;if(h<24)return h===1?'منذ ساعة':h===2?'منذ ساعتين':h<11?`منذ ${h} ساعات`:`منذ ${h} ساعة`;const d=s/86400|0;return d===1?'منذ يوم':d===2?'منذ يومين':d<11?`منذ ${d} أيام`:`منذ ${d} يوم`}
@@ -764,7 +764,7 @@ function pgInc(){
   if(x.k==='h')return`<tr class="gr"><td colspan="3">${x.t}</td></tr>`;
   let cell=V(money(x.a));
   if(x.inp&&M){const[g,f]=x.inp.split(':'),raw=M[g]&&M[g][f];cell=`<span class="ie">${IN('iv:'+x.inp,has(raw)?raw:(x.a||''))} <b>${S.cur}</b></span>`}
-  return`<tr${x.k==='t'?' class="gr"':''}><td>${esc(x.t)}</td><td>${cell}</td><td>${V(pct(x.a,R))}</td></tr>`}).join('');
+  return`<tr${x.k==='t'?' class="gr"':''}><td>${esc(x.t)}</td><td>${cell}</td><td>${V(pct(x.a,R))}${x.sn!=null&&x.a?`<br><small class="hint">${pct(x.a,x.s)} من مبيعات ${esc(x.sn)}</small>`:''}</td></tr>`}).join('');
  return ph(`📑 قائمة الدخل: ${AR[mi]} ${yr}`,btn('xlInc','⬇ Excel')+' ')+dlCard(M)+`<div class="card"><p class="hint">${M?'الإيرادات تُحسب من صفحة تفاصيل المبيعات، وتكلفة المبيعات والمصروفات غير الغذائية من صفحة المصروفات والفواتير. الرواتب بتتجاب من صفحة الرواتب (ولو الشهر مالوش رواتب متجهزة تتكتب يدوي هنا)، والإيجارات والمرافق ومصروفات شركات التوصيل تُدخل يدوياً هنا (خانات الإدخال)، ومصروفات شركات التوصيل بتتملى لوحدها لما ترفع كشف الشركة.':'عرض مجمّع لكل الفروع. اختر فرعاً لإدخال أو تعديل الخانات اليدوية.'}</p>${TB(TH('البند')+TH('المبلغ','b')+TH('النسبة إلى إجمالي الإيرادات','a'),rows)}</div>`;
 }
 function pgAna(){
