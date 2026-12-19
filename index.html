@@ -632,6 +632,18 @@ function dlGeneric(wb){
  }
  return{k:'',store:'',rows:{},est:true,type:'لم أتعرف على تنسيق الكشف'};
 }
+function dlJahez(wb){
+ for(const sn of wb.SheetNames){
+  const A=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+  const h=A.findIndex(r=>{const H=(r||[]).map(c=>String(c||'').trim());return H.includes('Order Amount')&&H.includes('Restaurant Amount')&&H.includes('Date')});if(h<0)continue;
+  const H=A[h].map(c=>String(c||'').trim()),ci=H.indexOf('Date'),si=H.indexOf('Order Amount'),ni=H.indexOf('Restaurant Amount'),rows={};
+  A.slice(h+1).forEach(r=>{const d=r&&_dn(r[ci]);if(!d)return;const sl=_n0(r[si]),o=rows[d]||(rows[d]={s:0,c:0});o.s+=sl;o.c+=sl-_n0(r[ni])});
+  if(!Object.keys(rows).length)continue;
+  const R0=A.find(r=>r&&/Restaurant/.test(String(A[0]&&A[0][0]))&&r!==A[0]&&r[0]);
+  return{k:'jz',store:R0?String(R0[0]):'',rows,est:false,type:'تقرير جاهز المالي (كل طلب بتاريخه، والعمولة = قيمة الطلب − مستحق المطعم)'};
+ }
+ return null;
+}
 function dlDaily(wb){
  for(const sn of wb.SheetNames){
   const A=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
@@ -647,7 +659,7 @@ function dlDaily(wb){
 }
 function dlFix(wb){wb.SheetNames.forEach(n=>{const ws=wb.Sheets[n];let R=0,C=0,any=0;Object.keys(ws).forEach(a=>{if(a[0]==='!')return;const c=XLSX.utils.decode_cell(a);if(c.r>R)R=c.r;if(c.c>C)C=c.c;any=1});if(any)ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:R,c:C}})})}
 function dlParse(wb,fn){
- dlFix(wb);let r=dlKeeta(wb);if(!r){const g=dlGeneric(wb);r=g.est?(dlDaily(wb)||g):g}r.fn=fn;
+ dlFix(wb);let r=dlKeeta(wb)||dlJahez(wb);if(!r){const g=dlGeneric(wb);r=g.est?(dlDaily(wb)||g):g}r.fn=fn;
  if(!r.k){r.k=/jahez|جاهز/i.test(fn)?'jz':/hunger|هنقر|هنجر/i.test(fn)?'hs':/ninja|نينجا/i.test(fn)?'nj':/keeta|كيتا/i.test(fn)?'kt':''}
  return r;
 }
@@ -1228,7 +1240,7 @@ app.addEventListener('change',async e=>{
  const i=e.target;
  if(i.dataset.cmp!==undefined){const n=+i.dataset.cmp;cmp=i.checked?[...new Set([...(cmp||[]),n])]:(cmp||[]).filter(x=>x!==n);render();return}
  if(!S||(SBON&&!ME))return;
- if(i.dataset.dls!==undefined){const f=i.files[0];i.value='';if(!f||RO||br===ALL||!DL.some(x=>x[0]===i.dataset.dls))return;try{if(!window.XLSX)throw{message:'تعذّر تحميل مكتبة Excel.'};DLP=dlParse(XLSX.read(await f.arrayBuffer(),{type:'array'}),f.name);const was=DLP.k;DLP.k=i.dataset.dls;if(was==='kt'&&DLP.k!=='kt'&&!DLP.est)DLP.type+=' ⚠ التنسيق يطابق كشف كيتا، تأكد أنك رفعته على الشركة الصحيحة';msg=''}catch(err){DLP=null;msg='تعذرت قراءة الملف: '+((err&&err.message)||'')}render();return}
+ if(i.dataset.dls!==undefined){const f=i.files[0];i.value='';if(!f||RO||br===ALL||!DL.some(x=>x[0]===i.dataset.dls))return;try{if(!window.XLSX)throw{message:'تعذّر تحميل مكتبة Excel.'};DLP=dlParse(XLSX.read(await f.arrayBuffer(),{type:'array',raw:true}),f.name);const was=DLP.k;DLP.k=i.dataset.dls;if(was&&was!==DLP.k&&!DLP.est)DLP.type+=` ⚠ الملف ده شكله كشف ${(DL.find(x=>x[0]===was)||[])[1]}، تأكد إنك رفعته على الشركة الصحيحة`;msg=''}catch(err){DLP=null;msg='تعذرت قراءة الملف: '+((err&&err.message)||'')}render();return}
  if(i.dataset.emp!==undefined){const f=i.files[0];i.value='';if(!f||RO||(SBON&&ME.role!=='admin'))return;const done=(ok,t)=>{EMPMSG={ok,t};render()};try{if(!window.XLSX)throw{message:'مكتبة Excel متحمّلتش. اعمل تحديث للصفحة وجرب تاني.'};const R=empParse(XLSX.read(await f.arrayBuffer(),{type:'array'}));if(R.err.length)return done(0,'الملف متسجلش لأن فيه أخطاء: '+R.err.slice(0,10).join(' | ')+(R.err.length>10?` (و${R.err.length-10} غيرهم)`:''));if(!R.out.length)return done(0,'الملف مفيهوش موظفين تحت صف العناوين.');if(!confirm(`هيتم استبدال قائمة الموظفين بـ ${R.out.length} موظف. تكمل؟`))return done(0,'اتلغى الرفع.');const prev=S.emp;S.emp=R.out;if(SBON){try{await DB.setSetting('employees',S.emp)}catch(err){S.emp=prev;return done(0,'تعذّر حفظ الموظفين على السيرفر: '+((err&&err.message)||err))}}else save();done(1,`✔ اتحفظت بيانات ${R.out.length} موظف.`+(R.warn.length?` ملحوظة: ${R.warn.join('، ')} مالهمش راتب أساسي في الملف، فاتحسب الأساسي = الإجمالي.`:''))}catch(err){done(0,'تعذرت قراءة الملف: '+((err&&err.message)||err||''))}return}
  if(i.dataset.u!==undefined)return userChange(i);
  if(i.dataset.af!==undefined){if(i.dataset.af==='u')audU=i.value;else audB=i.value;render();return}
