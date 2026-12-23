@@ -229,7 +229,7 @@ function addInto(a,b){for(const k in b){if(typeof b[k]==='object')addInto(a[k]=a
 const invAmt=v=>num(v.tot);
 const isBank=v=>v.pm==='bank';
 const isCr=v=>v.pm==='cr',isCash=v=>!isBank(v)&&!isCr(v),pmT=v=>isBank(v)?'بنك':isCr(v)?'آجل':'كاش';
-const liaN=s=>String(s||'').trim()||'بدون اسم';
+const liaN=s=>{const n=String(s||'').trim()||'بدون اسم',A=(S&&S.lal)||{};return A[n]||n};
 // اعتماد الأدمن للغير غذائية (زي كفيدة): السطر الجديد ok=false لحد ما الأدمن يحدد الحساب ويعتمد. السطور القديمة (من غير ok) معتمدة.
 const ADMQ=()=>!SBON||!!(ME&&ME.role==='admin'),apNeed=v=>!!v&&v.t!=='food',isPendA=v=>apNeed(v)&&v.ok===false,isOkA=v=>apNeed(v)&&v.ok!==false,okNoInv=v=>isOkA(v)&&!!v.hi&&!v.f,invLk=v=>!ADMQ()&&isOkA(v);
 let EXF='';
@@ -738,10 +738,12 @@ function pgLia(){
   const rows=X.map((x,i)=>`<tr><td>${IN(`lb:${i}:d`,x.d,'date')}</td><td>${so(`lb:${i}:t`,x.t,[['p','سداد / دفعة'],['l','إثبات التزام'],['o','رصيد أول']])}</td><td>${so(`lb:${i}:k`,x.k,[['s','مورد'],['c','دائن']])}</td><td><input data-b="lb:${i}:n" type="text" list="lbList" value="${esc(x.n||'')}" placeholder="اختر أو اكتب الاسم"></td><td>${IN(`lb:${i}:a`,x.a)}</td><td>${x.t==='p'?pmSel(`lb:${i}:pm`,x):'—'}</td><td>${x.t==='l'?so(`lb:${i}:inc`,x.inc?'1':'0',[['0','لا'],['1','نعم']]):'—'}</td><td>${IN(`lb:${i}:nt`,x.nt,'text')}</td><td><button class="del" data-act="delLb:${i}">🗑</button></td></tr>`).join('');
   const h=TH('التاريخ')+TH('الحركة')+TH('الجهة')+TH('الاسم')+TH('المبلغ','a')+TH('طريقة الدفع')+TH('مصروف بقائمة الدخل؟')+TH('ملاحظة')+TH('');
   mv=`<div class="card"><h3>💳 المدفوعات والحركات – ${AR[mi]} ${yr}</h3><datalist id="lbList">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${TB(h,rows||'<tr><td colspan="9">مفيش حركات الشهر ده.</td></tr>')}<div class="fm">${btn('addLb:p-s','＋ سداد لمورد / دفعة مقدمة')} ${btn('addLb:p-c','＋ سداد لدائن')} ${btn('addLb:l-c','＋ إثبات التزام لدائن')} ${btn('addLb:o-s','＋ رصيد أول')}</div></div>`}
- return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
+ const isAdm=!SBON||(ME&&ME.role==='admin'),AL=Object.entries(S.lal||{});
+ const mg=isAdm&&(B.length>1||AL.length)?`<div class="card"><h3>🔗 دمج الأسماء</h3><p class="hint">لو المورد أو الدائن متسجل بأكتر من اسم، اختار الاسم اللي هيتشال والاسم اللي يتجمع فيه. الفواتير والحركات مش بتتغير، بس بتتجمع تحت اسم واحد.</p><div class="fm"><label>الاسم ده <select id="lm_f"><option value="">—</option>${B.map(o=>`<option value="${esc(o.n)}">${esc(o.n)}</option>`).join('')}</select></label><label>يتدمج في <select id="lm_t"><option value="">—</option>${B.map(o=>`<option value="${esc(o.n)}">${esc(o.n)}</option>`).join('')}</select></label>${btn('liaMerge','🔗 دمج')}</div>${AL.length?`<div class="fm">${AL.map(([f,t],i)=>`<span class="ck">${esc(f)} ← ${esc(t)} <button class="del" data-act="liaUnm:${i}" title="إلغاء الدمج">✕</button></span>`).join(' ')}</div>`:''}</div>`:'';
+ return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+mg+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
 // نسخة الداشبورد (زي كفيدة): مع كل رفع على main زوّد v وحدّث at هنا وفي version.json بنفس القيم
-const APPV={v:'v5',at:'2026-12-20T09:00:00Z'};let NEWV=null,LASTMOD=null;
+const APPV={v:'v6',at:'2026-12-23T10:50:00Z'};let NEWV=null,LASTMOD=null;
 const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
 const appT=()=>{const t=Date.parse(APPV.at);return isNaN(t)?LASTMOD:t};
 function agoTxt(T){const s=Math.max(0,(Date.now()-T)/1000|0);if(s<60)return'دلوقتي';const m=s/60|0;if(m<60)return m===1?'منذ دقيقة':m===2?'منذ دقيقتين':m<11?`منذ ${m} دقائق`:`منذ ${m} دقيقة`;const h=s/3600|0;if(h<24)return h===1?'منذ ساعة':h===2?'منذ ساعتين':h<11?`منذ ${h} ساعات`:`منذ ${h} ساعة`;const d=s/86400|0;return d===1?'منذ يوم':d===2?'منذ يومين':d<11?`منذ ${d} أيام`:`منذ ${d} يوم`}
@@ -750,6 +752,17 @@ function updTitle(){if(NEWV)return'فيه نسخة أحدث من الداشبو�
 function paintUpd(){const e=document.getElementById('updb');if(e){e.textContent=updTxt();e.title=updTitle();e.classList.toggle('newv',!!NEWV)}}
 async function getLastMod(){if(!location.protocol.startsWith('http'))return;try{const r=await fetch('./index.html?v='+Date.now(),{method:'HEAD',cache:'no-store'});const h=r.headers.get('last-modified'),t=h?Date.parse(h):NaN;if(!isNaN(t)){LASTMOD=t;paintUpd()}}catch(e){}}
 getLastMod();setInterval(paintUpd,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')getLastMod()});
+async function liaMerge(a,ix){
+ if(SBON&&!(ME&&ME.role==='admin'))return;
+ const L={...(S.lal||{})};
+ if(a==='liaUnm'){const k=Object.keys(L)[+ix];if(!k||!confirm(`إلغاء دمج «${k}»؟`))return;delete L[k]}
+ else{const f=($('#lm_f')||{}).value,t=($('#lm_t')||{}).value;if(!f||!t||f===t){msg='اختار اسمين مختلفين للدمج.';return render()}
+  if(!confirm(`دمج «${f}» في «${t}»؟ كل فواتيره وحركاته هتظهر تحت «${t}».`))return;
+  L[f]=t;Object.keys(L).forEach(k=>{if(L[k]===f)L[k]=t})}
+ const prev=S.lal;S.lal=L;
+ if(SBON){try{await DB.setSetting('lia_alias',L);msg='✔ اتحفظ الدمج.'}catch(e){S.lal=prev;msg='تعذّر حفظ الدمج: '+((e&&e.message)||e)}}else{save();msg='✔ اتحفظ الدمج.'}
+ liaP=null;render();
+}
 async function appUpd(){
  if(DIRTY&&!confirm('فيه تعديلات مش محفوظة هتضيع لو حدّثت. تكمل؟'))return;
  msg='⏳ بنجيب آخر نسخة من السيرفر…';render();
@@ -1105,6 +1118,7 @@ async function act(s){
  if(a0==='xlMap')return xlm('ربط دفترة',[['ربط دفترة',rMap()]],1);
  if(a0==='liaP'){const o=LIAL[+s.split(':')[1]];liaP=o?{k:o.k,n:o.n}:null;lfF='';lfT='';render();const e=document.getElementById('liaL');if(e)e.scrollIntoView({behavior:'smooth'});return}
  if(a0==='liaX'){liaP=null;return render()}
+ if(a0==='liaMerge'||a0==='liaUnm')return liaMerge(a0,s.split(':')[1]);
  if(a0==='xlLia')return xlm('كشف '+(liaP?liaP.n:''),[['كشف',rLia()]],true);
  if(a0==='appUpd')return appUpd();
  if(RO&&!/^(xl|view)/.test(a0))return;
@@ -1302,7 +1316,7 @@ const DB=window.__KAFID_DB||DBR;
 function hydrate(r){
  BID={};BNAME={};VER={};SNAP={};
  S={company:'تويستينو',cur:'ر.س',branches:[],bi:{},mo:{},dmap:{}};
- r.st.forEach(x=>{if(x.key==='company')S.company=x.value;if(x.key==='currency')S.cur=x.value;if(x.key==='daftra_map'&&x.value&&typeof x.value==='object')S.dmap=x.value;if(x.key==='units'&&Array.isArray(x.value))S.units=x.value;if(x.key==='employees'&&Array.isArray(x.value))S.emp=x.value});
+ r.st.forEach(x=>{if(x.key==='company')S.company=x.value;if(x.key==='lia_alias'&&x.value&&typeof x.value==='object')S.lal=x.value;if(x.key==='currency')S.cur=x.value;if(x.key==='daftra_map'&&x.value&&typeof x.value==='object')S.dmap=x.value;if(x.key==='units'&&Array.isArray(x.value))S.units=x.value;if(x.key==='employees'&&Array.isArray(x.value))S.emp=x.value});
  r.br.forEach(b=>{BID[b.name]=b.id;BNAME[b.id]=b.name;S.branches.push(b.name);S.bi[b.name]=[]});
  r.it.forEach(x=>{const n=BNAME[x.branch_id];if(!n)return;S.bi[n]=x.items||[];VER['i|'+x.branch_id]=x.version;SNAP['i|'+x.branch_id]=JSON.stringify(S.bi[n])});
  r.mo.forEach(x=>{const n=BNAME[x.branch_id];if(!n)return;const k=`${n}|${x.y}|${x.m}`;S.mo[k]=x.data;mo(n,x.y,x.m);VER[k]=x.version;SNAP[k]=JSON.stringify(S.mo[k])});
