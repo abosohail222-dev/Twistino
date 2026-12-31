@@ -584,7 +584,7 @@ function pgAdv(){
  return ph(`💸 السلف: ${AR[mi]} ${yr}`,btn('addAdv','＋ إضافة سلفة')+' '+btn('xlAdv','⬇ Excel')+' ')+sum+`<div class="card">${E.length?'':'<div class="alert">مفيش موظفين للفرع ده. الأدمن يرفع ملف الموظفين من صفحة الرواتب.</div>'}${TB(h,rows||'<tr><td colspan="10">لا توجد سلف الشهر ده.</td></tr>')}<p class="hint">الموظف بيتختار من قائمة الموظفين بس. الشهرية بتتخصم كلها من راتب نفس الشهر. الأقساط بتتقسم على عدد الشهور وبتبدأ من الشهر اللي بعده (أو الشهر اللي تختاره). السلفة الكاش بتتخصم من الصندوق يوم صرفها.</p></div>`+bt;
 }
 /* ---- مسير الرواتب PDF: صفحات A4 بالعرض بتترسم في iframe منفصل (بعيد عن تكبير الصفحة وألوانها) وبتتحوّل لملف ---- */
-const PDFLIB=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'],PDFN=10;
+const PDFLIB=['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'],PDFN=10;
 const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no({message:'مكتبة PDF متحمّلتش. اتأكد من الإنترنت وجرب تاني.'})};document.head.appendChild(e)});
 const PDFCSS=`body{margin:0;background:#fff}.p{width:1123px;height:794px;box-sizing:border-box;padding:36px 40px;font-family:Cairo,'Segoe UI',Tahoma,sans-serif;color:#212529;background:#fff;position:relative;font-size:13px;line-height:1.6;overflow:hidden}
 .h{display:flex;align-items:center;gap:14px;border-bottom:3px solid #6741d9;padding-bottom:12px;margin-bottom:16px}.h img{width:58px;height:58px;border-radius:12px}.h b{font-size:22px;display:block;line-height:1.5}.h span{color:#495057}.h .m{margin-right:auto;text-align:left}
@@ -806,7 +806,7 @@ function pgLia(){
  return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+mg+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
 // نسخة الداشبورد (زي كفيدة): مع كل رفع على main زوّد v وحدّث at هنا وفي version.json بنفس القيم
-const APPV={v:'v13',at:'2026-12-31T13:20:00Z'};let NEWV=null,LASTMOD=null;
+const APPV={v:'v13',at:'2026-12-31T13:25:00Z'};let NEWV=null,LASTMOD=null;
 const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
 const appT=()=>{const t=Date.parse(APPV.at);return isNaN(t)?LASTMOD:t};
 function agoTxt(T){const s=Math.max(0,(Date.now()-T)/1000|0);if(s<60)return'دلوقتي';const m=s/60|0;if(m<60)return m===1?'منذ دقيقة':m===2?'منذ دقيقتين':m<11?`منذ ${m} دقائق`:`منذ ${m} دقيقة`;const h=s/3600|0;if(h<24)return h===1?'منذ ساعة':h===2?'منذ ساعتين':h<11?`منذ ${h} ساعات`:`منذ ${h} ساعة`;const d=s/86400|0;return d===1?'منذ يوم':d===2?'منذ يومين':d<11?`منذ ${d} أيام`:`منذ ${d} يوم`}
