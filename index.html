@@ -276,15 +276,18 @@ function CALC(b,y,m){if(b!==ALL)return calc1(b,y,m);const o={};S.branches.forEac
 const idb={db:null,open(){return new Promise((res,rej)=>{if(this.db)return res(this.db);const q=indexedDB.open('kafid_files',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>{this.db=q.result;res(this.db)};q.onerror=()=>rej(q.error)})},
  async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
  async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}};
+async function saveF(fn,buf,type){
+ const dl=typeof claude!=='undefined'&&claude.use?await claude.use('downloads'):null;
+ if(dl)return dl.save({filename:fn,data:buf});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type}));a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
 async function xlm(name,sheets,plain){
  try{
   if(!window.XLSX){msg='تعذّر تحميل مكتبة Excel. تأكد من الاتصال بالإنترنت.';return render()}
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};const used=new Set();
   sheets.forEach(([sn,rows])=>{const r=rows&&rows.length?rows:[['لا توجد بيانات']];const ws=XLSX.utils.aoa_to_sheet(r);ws['!cols']=r[0].map((_,j)=>({wch:j?20:30}));let n=String(sn).replace(/[\\\/?*\[\]:]/g,' ').slice(0,31),k=2;while(used.has(n))n=n.slice(0,28)+' '+k++;used.add(n);XLSX.utils.book_append_sheet(wb,ws,n)});
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'}),fn=plain?`${S.company} - ${name}.xlsx`:`${S.company} - ${br} - ${name} - ${AR[mi]} ${yr}.xlsx`;
-  const dl=typeof claude!=='undefined'&&claude.use?await claude.use('downloads'):null;
-  if(dl)await dl.save({filename:fn,data:buf});
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+  await saveF(fn,buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  }catch(e){if(e&&e.code==='declined')return;msg='تعذّر التحميل: '+((e&&(e.message||e.code))||'');render()}
 }
 const xl=(name,rows)=>xlm(name,[[AR[mi],rows]]);
@@ -529,7 +532,7 @@ function pgPay(){
  const add=free.length?`${btn('payFill','＋ تجهيز رواتب الشهر لكل الموظفين ('+free.length+')')} <select id="pa_e">${free.map(e=>`<option value="${e.id}">${esc(e.n)}</option>`).join('')}</select> ${btn('payAdd','＋ إضافة موظف')}`:'';
  const sum=`<div class="sum"><div style="--c:#6741d9"><small>إجمالي الرواتب (بيظهر في قائمة الدخل)</small>${V(money(T.earn))}</div><div style="--c:#c2255c"><small>(−) سلف وأقساط الشهر</small>${V(money(T.adv))}</div>${T.df?`<div style="--c:#c92a2a"><small>(−) خصم عجز الكاش</small>${V(money(T.df))}</div>`:''}<div style="--c:#087f5b"><small>الصافي المستحق</small>${V(money(T.net))}</div></div>`;
  const tbl=`<div class="card"><h3>👥 رواتب ${AR[mi]} ${yr} ${add}</h3>${E.length?'':'<div class="alert">مفيش موظفين للفرع ده. ارفع ملف الموظفين من تحت الأول.</div>'}${TB(h,rows||'<tr><td colspan="18">لسه مفيش رواتب للشهر ده. دوس "تجهيز رواتب الشهر".</td></tr>',P.length?foot:'')}${payAl(M,dc)}<p class="hint">ساعة الأوفر = الأساسي ÷ 30 ÷ 10 × 1.5 (الأساسي = الإجمالي − 500)، وأوفر اليوم الواحد لو طلع أقل من ${OTMIN} بيتحسب ${OTMIN}. الأوفر والمكافآت والغياب والتأخير والخصومات بتيجي لوحدها من صفحة «الإضافي والخصومات». خصم الغياب = الأيام × (الإجمالي ÷ 30)، والتأخير = الساعات × (الإجمالي ÷ 30 ÷ 10). المستحق قبل السلف = الإجمالي + الأوفر + المكافآت − الغياب والتأخير − الخصومات الأخرى، وده اللي بيظهر في قائمة الدخل. السلف والأقساط بتتجاب لوحدها من صفحة السلف، وعجز الكاش من تصفية الكاش (بيتخصم من راتب ${esc(DFN)}). الصافي = المستحق − السلف − عجز الكاش. الرواتب مش بتتخصم من تصفية الكاش.</p></div>`;
- return ph(`👥 الرواتب: ${AR[mi]} ${yr}`,btn('xlPay','⬇ Excel')+' ')+sum+tbl;
+ return ph(`👥 الرواتب: ${AR[mi]} ${yr}`,btn('xlPay','⬇ Excel')+' '+(P.length?btn('xlPayPdf','⬇ PDF')+' ':''))+sum+tbl;
 }
 const empAp=M=>!!(M&&M.emd&&M.emd.ap);
 function payAl(M,dc){const L=[];
@@ -579,6 +582,39 @@ function pgAdv(){
  const sum=`<div class="sum"><div style="--c:#c2255c"><small>سلف اتصرفت الشهر ده</small>${V(money(tot))}</div><div style="--c:#e8590c"><small>منها كاش (من الصندوق)</small>${V(money(cash))}</div><div style="--c:#6741d9"><small>بيتخصم من رواتب الشهر</small>${V(money(due))}</div><div style="--c:#495057"><small>رصيد السلف الباقي بعد الشهر</small>${V(money(rem))}</div></div>`;
  const bt=`<div class="card" data-c="${++_c}"><h3>📒 أرصدة السلف لكل موظف (لحد ${AR[mi]} ${yr})</h3>${TB(TH('الموظف')+TH('إجمالي السلف','a')+TH('اتخصم قبل كده')+TH('بيتخصم الشهر ده','d')+TH('الباقي بعد الشهر','b'),bal.map(o=>`<tr><td>${esc(o.e.n)}</td><td>${fmt2(o.iss)}</td><td>${fmt2(o.ded)}</td><td>${fmt2(o.due)}</td><td>${fmt2(o.bal)}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد سلف.</td></tr>')}${miss.length?`<div class="alert">فيه خصم سلف الشهر ده على ${miss.map(o=>esc(o.e.n)).join('، ')} بس مالهمش راتب متجهز في <button class="back" data-go="pay">صفحة الرواتب</button>.</div>`:''}</div>`;
  return ph(`💸 السلف: ${AR[mi]} ${yr}`,btn('addAdv','＋ إضافة سلفة')+' '+btn('xlAdv','⬇ Excel')+' ')+sum+`<div class="card">${E.length?'':'<div class="alert">مفيش موظفين للفرع ده. الأدمن يرفع ملف الموظفين من صفحة الرواتب.</div>'}${TB(h,rows||'<tr><td colspan="10">لا توجد سلف الشهر ده.</td></tr>')}<p class="hint">الموظف بيتختار من قائمة الموظفين بس. الشهرية بتتخصم كلها من راتب نفس الشهر. الأقساط بتتقسم على عدد الشهور وبتبدأ من الشهر اللي بعده (أو الشهر اللي تختاره). السلفة الكاش بتتخصم من الصندوق يوم صرفها.</p></div>`+bt;
+}
+/* ---- مسير الرواتب PDF: صفحات A4 بالعرض بتترسم في iframe منفصل (بعيد عن تكبير الصفحة وألوانها) وبتتحوّل لملف ---- */
+const PDFLIB=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'],PDFN=10;
+const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no({message:'مكتبة PDF متحمّلتش. اتأكد من الإنترنت وجرب تاني.'})};document.head.appendChild(e)});
+const PDFCSS=`body{margin:0;background:#fff}.p{width:1123px;height:794px;box-sizing:border-box;padding:36px 40px;font-family:Cairo,'Segoe UI',Tahoma,sans-serif;color:#212529;background:#fff;position:relative;font-size:13px;line-height:1.6;overflow:hidden}
+.h{display:flex;align-items:center;gap:14px;border-bottom:3px solid #6741d9;padding-bottom:12px;margin-bottom:16px}.h img{width:58px;height:58px;border-radius:12px}.h b{font-size:22px;display:block;line-height:1.5}.h span{color:#495057}.h .m{margin-right:auto;text-align:left}
+.k{display:flex;gap:12px;margin:0 0 16px}.k div{flex:1;border:1px solid #dee2e6;border-radius:8px;padding:8px 14px}.k small{display:block;color:#495057;font-size:12px}.k b{font-size:18px}
+table{width:100%;border-collapse:collapse}th{background:#6741d9;color:#fff;font-weight:700;padding:8px 5px;font-size:12px;white-space:nowrap}td{border:1px solid #ced4da;padding:8px 5px;text-align:center;white-space:nowrap}td.n{text-align:right;font-weight:700;max-width:280px;overflow:hidden}td.net{font-weight:700;background:#f3f0ff}td.sg{width:110px}tfoot td{font-weight:700;background:#e9ecef}
+.s{position:absolute;bottom:62px;right:40px;left:40px;display:flex;gap:60px}.s div{flex:1;border-top:1px solid #495057;padding-top:6px;text-align:center}.f{position:absolute;bottom:22px;right:40px;left:40px;display:flex;justify-content:space-between;color:#495057;font-size:11px}`;
+function payPages(M){
+ const f=v=>(+v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),z=v=>Math.abs(v)<0.005?'—':f(v),mny=v=>`<b><span dir="ltr">${f(v)}</span> ${esc(S.cur)}</b>`;
+ const L=M.pay.map(r0=>{const r=payRow(M,r0),c=payCalc(r),ad=advDue(br,yr,mi,r.e),df=dfDed(br,yr,mi,r.e);return{n:r.n,pm:isBank(r)?'بنك':'كاش',g:c.g,ot:c.otv,bon:num(r.bon)+num(r.bon2),ab:c.abv+c.lhv,ded:num(r.ded),earn:c.earn,ad,df,net:c.earn-ad-df}});
+ const sm=k=>L.reduce((a,o)=>a+o[k],0),C=[['g','إجمالي الراتب'],['ot','الإضافي'],['bon','المكافآت'],['ab','الغياب والتأخير'],['ded','الخصومات'],['earn','المستحق'],['ad','السلف'],['df','عجز الكاش'],['net','الصافي']].filter(([k])=>k!=='bon'||L.some(o=>o.bon));
+ const n=Math.ceil(L.length/PDFN),day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});
+ return Array.from({length:n},(_,p)=>{const last=p===n-1;return`<div class="p"><div class="h"><img src="icon-192.png" alt=""><div><b>مسير رواتب ${AR[mi]} ${yr}</b><span>${esc(S.company)} · ${esc(br)}</span></div><div class="m"><span>عدد الموظفين: ${L.length}</span><br><span>تاريخ الإصدار: <bdi dir="ltr">${day}</bdi></span></div></div>${p?'':`<div class="k"><div><small>إجمالي الرواتب المستحقة</small>${mny(sm('earn'))}</div><div><small>سلف وأقساط</small>${mny(sm('ad'))}</div><div><small>خصم عجز الكاش</small>${mny(sm('df'))}</div><div><small>الصافي للصرف</small>${mny(sm('net'))}</div></div>`}<table><thead><tr>${['م','الموظف',...C.map(c=>c[1]),'الدفع','توقيع الموظف'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${L.slice(p*PDFN,(p+1)*PDFN).map((o,i)=>`<tr><td>${p*PDFN+i+1}</td><td class="n"${String(o.n||'').length>26?' style="font-size:10.5px"':''}>${esc(o.n)}</td>${C.map(([k])=>`<td dir="ltr"${k==='net'?' class="net"':''}>${z(o[k])}</td>`).join('')}<td>${o.pm}</td><td class="sg"></td></tr>`).join('')}</tbody>${last?`<tfoot><tr><td colspan="2">الإجمالي</td>${C.map(([k])=>`<td dir="ltr">${f(sm(k))}</td>`).join('')}<td></td><td></td></tr></tfoot>`:''}</table>${last?'<div class="s"><div>المحاسب</div><div>مسؤول الفرع</div><div>الاعتماد</div></div>':''}<div class="f"><span>${esc(S.company)}</span><span>صفحة ${p+1} من ${n}</span></div></div>`}).join('');
+}
+let PDFB=false;
+async function pdfPay(M){
+ if(PDFB||!M||!(M.pay||[]).length)return;PDFB=true;
+ const b=document.querySelector('[data-act="xlPayPdf"]'),t=b&&b.textContent;if(b){b.disabled=true;b.textContent='⏳ بيتجهز…'}
+ const fn=`${S.company} - ${br} - مسير الرواتب - ${AR[mi]} ${yr}.pdf`,html=payPages(M);let fr=null;
+ try{
+  if(!window.html2canvas)await loadJs(PDFLIB[0]);if(!window.jspdf)await loadJs(PDFLIB[1]);
+  fr=document.createElement('iframe');fr.setAttribute('aria-hidden','true');fr.style.cssText='position:fixed;left:-3000px;top:0;width:1123px;height:794px;border:0';document.body.appendChild(fr);
+  const D=fr.contentDocument;D.open();D.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="${esc(document.baseURI)}"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet"><style>${PDFCSS}</style></head><body>${html}</body></html>`);D.close();
+  const wait=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
+  if(D.readyState!=='complete')await wait(new Promise(r=>fr.addEventListener('load',r,{once:true})),8000);
+  await wait(Promise.all(['400','700'].map(w=>D.fonts.load(w+' 13px Cairo','رواتب 123'))).catch(()=>{}),5000);
+  const pdf=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),P=[...D.querySelectorAll('.p')];
+  for(let i=0;i<P.length;i++){const c=await html2canvas(P[i],{scale:2,backgroundColor:'#ffffff',logging:false});if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,297,210)}
+  await saveF(fn,pdf.output('arraybuffer'),'application/pdf');
+ }catch(e){if(!(e&&e.code==='declined')){msg='تعذّر تجهيز الـ PDF: '+((e&&(e.message||e.code))||'');render()}}
+ finally{if(fr)fr.remove();PDFB=false;if(b){b.disabled=false;b.textContent=t}}
 }
 const rPay=M=>{const R=[['الموظف','إجمالي الراتب','الراتب الأساسي','ساعات أوفر','قيمة الأوفر','مكافآت','مكافآت أخرى','أيام غياب','ساعات تأخير','خصم الغياب والتأخير','خصومات أخرى','المستحق قبل السلف','سلف / أقساط','خصم عجز الكاش','الصافي','طريقة الدفع','تاريخ الصرف']];(M.pay||[]).forEach(r0=>{const r=payRow(M,r0),c=payCalc(r),ad=advDue(br,yr,mi,r.e),df=dfDed(br,yr,mi,r.e),f=v=>+(+v).toFixed(2);R.push([r.n,c.g,c.bs,num(r.ot),f(c.otv),num(r.bon),num(r.bon2),num(r.ab),num(r.lh),f(c.abv+c.lhv),num(r.ded),f(c.earn),f(ad),f(df),f(c.earn-ad-df),isBank(r)?'بنك':'كاش',r.d||''])});return R};
 const rAdv=M=>{const R=[['التاريخ','الموظف','النوع','المبلغ','عدد الأقساط','القسط الشهري','طريقة الدفع','ملاحظة']];(M.adv||[]).forEach(x=>{const e=empOf(x.e),s=advSched(x,yr,mi);R.push([x.d||'',e?e.n:(x.nm||''),x.k==='i'?'أقساط':'شهرية',num(x.a),x.k==='i'?num(x.n):'',s.length?s[0].a:'',isBank(x)?'بنك':'كاش',x.nt||''])});return R};
@@ -770,7 +806,7 @@ function pgLia(){
  return ph('📕 الالتزامات')+top+`<div class="g2">${tbl('s','🚚 الموردين')}${tbl('c','🏦 الدائنين')}</div>`+led+mv+mg+`<div class="card"><p class="hint">الأرصدة لحد آخر ${AR[mi]} ${yr}${all?' لكل الفروع':' لفرع '+esc(br)}. الفاتورة أو المصروف بطريقة دفع «آجل» في صفحة المصروفات والفواتير بيتسجل التزام على اسم المورد وبيدخل قائمة الدخل عادي، ومش بيتخصم من الصندوق. السداد بيقلل الرصيد، والسداد الكاش بيتخصم من تصفية الكاش، ومش بيظهر في قائمة الدخل. لو الدفعة نزلت قبل الفاتورة الرصيد بيبقى «دفعة مقدمة» لحد ما الفاتورة الآجل تقفله. إثبات الالتزام للدائن بيدخل قائمة الدخل بس لو اخترت «نعم» (على حساب باسم الدائن). اضغط على أي اسم عشان تشوف كشفه.</p></div>`;
 }
 // نسخة الداشبورد (زي كفيدة): مع كل رفع على main زوّد v وحدّث at هنا وفي version.json بنفس القيم
-const APPV={v:'v12',at:'2026-12-31T11:50:00Z'};let NEWV=null,LASTMOD=null;
+const APPV={v:'v13',at:'2026-12-31T13:20:00Z'};let NEWV=null,LASTMOD=null;
 const updAt=t=>new Date(t).toLocaleTimeString('ar-EG-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
 const appT=()=>{const t=Date.parse(APPV.at);return isNaN(t)?LASTMOD:t};
 function agoTxt(T){const s=Math.max(0,(Date.now()-T)/1000|0);if(s<60)return'دلوقتي';const m=s/60|0;if(m<60)return m===1?'منذ دقيقة':m===2?'منذ دقيقتين':m<11?`منذ ${m} دقائق`:`منذ ${m} دقيقة`;const h=s/3600|0;if(h<24)return h===1?'منذ ساعة':h===2?'منذ ساعتين':h<11?`منذ ${h} ساعات`:`منذ ${h} ساعة`;const d=s/86400|0;return d===1?'منذ يوم':d===2?'منذ يومين':d<11?`منذ ${d} أيام`:`منذ ${d} يوم`}
@@ -1231,6 +1267,7 @@ async function act(s){
  else if(a==='xlMan')return xl('الهالك والرواتب',rMan(M));
  else if(a==='xlCash')return xl('تصفية الكاش',rCash());
  else if(a==='xlPay')return xl('الرواتب',rPay(M));
+ else if(a==='xlPayPdf')return pdfPay(M);
  else if(a==='xlAdv')return xl('السلف',rAdv(M));
  else if(a==='xlAna')return xlm('التحليل',[['مقارنة الشهور',rAnaI()]]);
  else if(a==='xlAll')return xlAll(M);
